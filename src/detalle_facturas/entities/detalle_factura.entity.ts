@@ -32,6 +32,6 @@ export class DetalleFactura {
 
   @ManyToOne(() => Lote, lote => lote.detalles, { nullable: true })
   @JoinColumn({ name: 'id_lote' })
-  id_lote?: Lote;
+  id_lote?: Lote | null;
 
 }

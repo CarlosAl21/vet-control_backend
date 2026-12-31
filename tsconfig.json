@@ -12,10 +12,8 @@
     "baseUrl": "./",
     "incremental": true,
     "skipLibCheck": true,
-    "strictNullChecks": false,
-    "noImplicitAny": false,
-    "strictBindCallApply": false,
-    "forceConsistentCasingInFileNames": false,
-    "noFallthroughCasesInSwitch": false
+    // strict stays on; DTOs and TypeORM entities are filled by decorators, not constructors
+    "strict": true,
+    "strictPropertyInitialization": false
   }
 }

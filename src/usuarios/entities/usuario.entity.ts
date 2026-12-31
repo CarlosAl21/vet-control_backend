@@ -41,11 +41,11 @@ export class Usuario {
     contraseña: string;
     @ApiProperty({ example: 'ea45qw845651qwd' , description: 'Token de restablecimiento de contraseña' })
     @Column({ nullable: true, select: false })
-    resetPasswordToken?: string;
+    resetPasswordToken?: string | null;
 
     @ApiProperty({ example: '2023-10-01T12:00:00Z', description: 'Fecha de expiración del token de restablecimiento de contraseña' })
     @Column({ type: 'timestamp', nullable: true, select: false })
-    resetPasswordExpires?: Date;
+    resetPasswordExpires?: Date | null;
 
     @ApiProperty({ example: 0, description: 'Session version; incremented to revoke all issued JWTs' })
     @Column({ type: 'int', default: 0 })

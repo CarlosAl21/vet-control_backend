@@ -129,6 +129,28 @@ describe('UsuariosService token revocation', () => {
     expect(repository.update).not.toHaveBeenCalled();
   });
 
+  it('update returns 404 when the stored password hash is missing', async () => {
+    repository.findOneBy.mockResolvedValue({ id_usuario: 'user-1' });
+    repository.findOne.mockResolvedValueOnce(null);
+
+    await expect(
+      service.update('user-1', { contraseña: 'NewPassword123', currentPassword: 'OldPassword123' }, { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('update returns 404 when the updated user cannot be read back', async () => {
+    const currentHash = await bcrypt.hash('OldPassword123', 4);
+    repository.findOneBy.mockResolvedValue({ id_usuario: 'user-1' });
+    repository.findOne
+      .mockResolvedValueOnce({ id_usuario: 'user-1', contraseña: currentHash })
+      .mockResolvedValueOnce(null);
+
+    await expect(
+      service.update('user-1', { contraseña: 'NewPassword123', currentPassword: 'OldPassword123' }, { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('UpdateUsuarioDto treats currentPassword as optional', async () => {
     const errors = await validate(plainToInstance(UpdateUsuarioDto, {}));
     expect(errors.map((e) => e.property)).toEqual([]);
