@@ -41,7 +41,7 @@ describe('StripeService server-side payments', () => {
     const result = await service.createPaymentSheet(
       {
         id_factura: 7,
-        currency: 'mxn',
+        currency: 'usd',
         amount: 1,
         customerId: 'cus_attacker',
         customerEmail: 'attacker@example.com',
@@ -56,7 +56,7 @@ describe('StripeService server-side payments', () => {
     expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 2550,
-        currency: 'mxn',
+        currency: 'usd',
         customer: 'cus_existing',
         metadata: expect.objectContaining({ invoiceId: '7' }),
       }),
@@ -72,7 +72,7 @@ describe('StripeService server-side payments', () => {
   it('payment-sheet creates the Stripe customer from the factura owner email when none exists', async () => {
     stripe.customers.list.mockResolvedValue({ data: [] });
 
-    await service.createPaymentSheet({ id_factura: 7, currency: 'mxn' }, requester);
+    await service.createPaymentSheet({ id_factura: 7, currency: 'usd' }, requester);
 
     expect(stripe.customers.create).toHaveBeenCalledWith({ email: 'owner@example.com' });
     expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
@@ -82,7 +82,7 @@ describe('StripeService server-side payments', () => {
 
   it('checkout-session derives the amount and invoice metadata from the stored factura', async () => {
     await service.createCheckoutSession(
-      { id_factura: 7, currency: 'mxn', amount: 1, invoiceId: '999' } as any,
+      { id_factura: 7, currency: 'usd', amount: 1, invoiceId: '999' } as any,
       requester,
     );
 
@@ -92,7 +92,7 @@ describe('StripeService server-side payments', () => {
         line_items: [
           {
             price_data: {
-              currency: 'mxn',
+              currency: 'usd',
               product_data: { name: 'Pago VetControl' },
               unit_amount: 2550,
             },
@@ -106,7 +106,7 @@ describe('StripeService server-side payments', () => {
 
   it('create-payment-intent derives the amount from the stored factura', async () => {
     await service.createPaymentIntent(
-      { id_factura: 7, currency: 'mxn', amount: 1 } as any,
+      { id_factura: 7, currency: 'usd', amount: 1 } as any,
       requester,
     );
 
@@ -114,7 +114,7 @@ describe('StripeService server-side payments', () => {
     expect(stripe.paymentIntents.create).toHaveBeenCalledWith(
       expect.objectContaining({
         amount: 2550,
-        currency: 'mxn',
+        currency: 'usd',
         metadata: expect.objectContaining({ invoiceId: '7' }),
       }),
     );
@@ -124,7 +124,7 @@ describe('StripeService server-side payments', () => {
     findForPayment.mockRejectedValue(new NotFoundException('Factura no encontrada'));
 
     await expect(
-      service.createPaymentSheet({ id_factura: 7, currency: 'mxn' }, requester),
+      service.createPaymentSheet({ id_factura: 7, currency: 'usd' }, requester),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
   });
@@ -133,7 +133,7 @@ describe('StripeService server-side payments', () => {
     findForPayment.mockRejectedValue(new BadRequestException('La factura ya está pagada'));
 
     await expect(
-      service.createCheckoutSession({ id_factura: 7, currency: 'mxn' }, requester),
+      service.createCheckoutSession({ id_factura: 7, currency: 'usd' }, requester),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });

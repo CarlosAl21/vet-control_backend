@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsString, Min } from 'class-validator';
+import { IsInt, Min } from 'class-validator';
+import { AllowedCurrency } from './allowed-currency';
 
 export class CreatePaymentSheetDto {
   @ApiProperty({ example: 1, description: 'ID de la factura a pagar' })
@@ -9,8 +10,6 @@ export class CreatePaymentSheetDto {
   @Min(1)
   id_factura: number;
 
-  @ApiProperty({ example: 'mxn', description: 'Moneda del pago' })
-  @IsString()
-  @IsNotEmpty()
+  @AllowedCurrency()
   currency: string;
 }

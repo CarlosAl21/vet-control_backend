@@ -22,7 +22,7 @@ describe('StripeService.createCheckoutSession redirect URLs', () => {
     else process.env.FRONTEND_URL = originalFrontendUrl;
   });
 
-  const baseBody = { id_factura: 1, currency: 'mxn' };
+  const baseBody = { id_factura: 1, currency: 'usd' };
 
   it('uses successUrl and cancelUrl from the body when provided', async () => {
     process.env.FRONTEND_URL = 'https://front.example.com';

@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { AllowedCurrency } from './allowed-currency';
 
 export class CreateCheckoutSessionDto {
   @ApiProperty({ example: 1, description: 'ID de la factura a pagar' })
@@ -9,9 +10,7 @@ export class CreateCheckoutSessionDto {
   @Min(1)
   id_factura: number;
 
-  @ApiProperty({ example: 'mxn', description: 'Moneda del pago' })
-  @IsString()
-  @IsNotEmpty()
+  @AllowedCurrency()
   currency: string;
 
   @ApiPropertyOptional({ example: 'https://front.example.com/success' })
