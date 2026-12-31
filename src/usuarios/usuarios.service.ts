@@ -1,10 +1,12 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { Injectable, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Usuario } from './entities/usuario.entity';
 import { Empresa } from 'src/empresas/entities/empresa.entity';
 import { Equal, FindOptionsWhere, MoreThan, Repository } from 'typeorm';
+import { Requester } from 'src/auth/user-access';
+import { Role } from 'src/auth/enums/role.enum';
 import * as bcrypt from 'bcryptjs';
 import {
   BadRequestException,
@@ -137,8 +139,16 @@ async resetPasswordWithToken(token: string, newPassword: string) {
     return usuarios.map(({ contraseña, ...rest}) => rest); // Excluir la contraseña del resultado;
   }
 
-  async findOne(id: string) {
+  /**
+   * A plain usuario only ever reaches their own record; anyone else answers 404
+   * (the same answer as a foreign record) so existence is not leaked.
+   */
+  async findOne(id: string, requester: Requester) {
     try {
+      const isSelf = requester.userId === id;
+      if (!isSelf && requester.rol !== Role.ADMIN) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
       const usuario = await this.usuarioRepository.findOne({ where: { id_usuario: id }, relations: ['id_empresa'] });
       if (!usuario) {
         throw new NotFoundException('Usuario no encontrado');
@@ -155,13 +165,21 @@ async resetPasswordWithToken(token: string, newPassword: string) {
   }
 
   /**
-   * @param requesterId id of the authenticated user making the change. The
-   * current password is only verified when users change their own password;
-   * an admin resetting another user's password is exempt. When omitted the
-   * check is enforced (fail-safe).
+   * A plain usuario may update their own profile, never their rol or empresa;
+   * only an admin may touch another account. The current password is only
+   * verified when users change their own password; an admin resetting another
+   * user's password is exempt.
    */
-  async update(id: string, updateUsuarioDto: UpdateUsuarioDto, requesterId?: string) {
+  async update(id: string, updateUsuarioDto: UpdateUsuarioDto, requester: Requester) {
     try {
+      const isSelf = requester.userId === id;
+      const isAdmin = requester.rol === Role.ADMIN;
+      if (!isSelf && !isAdmin) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
+      if (isSelf && !isAdmin && (updateUsuarioDto.rol !== undefined || updateUsuarioDto.id_empresa !== undefined)) {
+        throw new ForbiddenException('No puedes cambiar tu rol ni tu empresa');
+      }
       const usuario = await this.usuarioRepository.findOneBy({ id_usuario: id });
       if (!usuario) throw new NotFoundException('Usuario no encontrado');
 
@@ -178,7 +196,7 @@ async resetPasswordWithToken(token: string, newPassword: string) {
       delete updateData.currentPassword; // Remover currentPassword de los datos de actualización
 
       if (updateUsuarioDto.contraseña) {
-        const changingOtherUser = requesterId !== undefined && requesterId !== id;
+        const changingOtherUser = !isSelf;
         if (!changingOtherUser) {
           if (!updateUsuarioDto.currentPassword) {
             throw new BadRequestException('La contraseña actual es requerida');
@@ -228,7 +246,8 @@ async resetPasswordWithToken(token: string, newPassword: string) {
       if (
         error instanceof NotFoundException ||
         error instanceof BadRequestException ||
-        error instanceof UnauthorizedException
+        error instanceof UnauthorizedException ||
+        error instanceof ForbiddenException
       ) {
         throw error;
       }

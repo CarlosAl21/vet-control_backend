@@ -15,6 +15,7 @@ import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Role } from 'src/auth/enums/role.enum';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { Requester } from 'src/auth/user-access';
 import {
   ApiTags,
   ApiOperation,
@@ -50,28 +51,26 @@ export class UsuariosController {
 
   @Get(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Obtener un usuario por ID' })
+  @ApiOperation({ summary: 'Obtener un usuario por ID (admin, o el propio usuario)' })
   @ApiParam({ name: 'id', description: 'ID del usuario' })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
-  findOne(@Param('id') id: string) {
-    return this.usuariosService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: Requester) {
+    return this.usuariosService.findOne(id, user);
   }
 
   @Patch(':id')
   @UseGuards(RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiOperation({ summary: 'Actualizar un usuario' })
+  @ApiOperation({ summary: 'Actualizar un usuario (admin, o el propio perfil)' })
   @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
   @ApiResponse({ status: 200, description: 'Usuario actualizado exitosamente' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
   update(
     @Param('id') id: string,
     @Body() updateUsuarioDto: UpdateUsuarioDto,
-    @CurrentUser() user: any,
+    @CurrentUser() user: Requester,
   ) {
-    return this.usuariosService.update(id, updateUsuarioDto, user.userId);
+    return this.usuariosService.update(id, updateUsuarioDto, user);
   }
 
   @Delete(':id')
