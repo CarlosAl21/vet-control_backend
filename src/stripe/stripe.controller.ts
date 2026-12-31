@@ -1,13 +1,13 @@
-import { Controller, Post, Body, InternalServerErrorException, Get, Param, Headers, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
+import { Controller, Post, Body, InternalServerErrorException, HttpException, Get, Param, Headers, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
 import { StripeService } from './stripe.service';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { Request } from 'express';
-import { 
-  PaymentSheetParams, 
-  CreatePaymentSheetDto, 
-  CreatePaymentIntentDto, 
-  CreateCheckoutSessionDto
-} from './types/stripe.types';
+import { PaymentSheetParams } from './types/stripe.types';
+import { CreatePaymentSheetDto } from './dto/create-payment-sheet.dto';
+import { CreatePaymentIntentDto } from './dto/create-payment-intent.dto';
+import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
+import { CreateCustomerDto } from './dto/create-customer.dto';
 
 @Controller('stripe')
 export class StripeController {
@@ -16,20 +16,16 @@ export class StripeController {
   // Endpoint principal para Payment Sheet (Expo/React Native)
   @UseGuards(JwtAuthGuard)
   @Post('payment-sheet')
-  async createPaymentSheet(@Body() createPaymentSheetDto: CreatePaymentSheetDto): Promise<PaymentSheetParams> {
-    const { amount, currency, customerEmail, customerId, invoiceId } = createPaymentSheetDto;
-
-    if (!amount || !currency) {
-      throw new InternalServerErrorException('Faltan parámetros requeridos: amount y currency');
-    }
-
-    if (amount <= 0) {
-      throw new InternalServerErrorException('El monto debe ser mayor a 0');
-    }
-
+  async createPaymentSheet(
+    @Body() createPaymentSheetDto: CreatePaymentSheetDto,
+    @CurrentUser() user: any,
+  ): Promise<PaymentSheetParams> {
     try {
-      return await this.stripeService.createPaymentSheet(amount, currency, customerEmail, customerId, invoiceId);
+      return await this.stripeService.createPaymentSheet(createPaymentSheetDto, user);
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       console.error('Error creando Payment Sheet:', error);
       throw new InternalServerErrorException('Error al crear el Payment Sheet');
     }
@@ -38,18 +34,17 @@ export class StripeController {
   // Endpoint legacy para Payment Intent (compatibilidad)
   @UseGuards(JwtAuthGuard)
   @Post('create-payment-intent')
-  async createPaymentIntent(@Body() createPaymentDto: CreatePaymentIntentDto) {
-    const { amount, currency } = createPaymentDto;
-
-    // Validación de los parámetros requeridos
-    if (!amount || !currency) {
-      return { error: 'Faltan parámetros requeridos.' };
-    }
-
+  async createPaymentIntent(
+    @Body() createPaymentDto: CreatePaymentIntentDto,
+    @CurrentUser() user: any,
+  ) {
     try {
-      const paymentIntent = await this.stripeService.createPaymentIntent(amount, currency);
+      const paymentIntent = await this.stripeService.createPaymentIntent(createPaymentDto, user);
       return { clientSecret: paymentIntent.client_secret };
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       console.error('Error creando el Payment Intent:', error);
       return { error: 'Error al crear el Payment Intent' };
     }
@@ -58,14 +53,20 @@ export class StripeController {
   // Endpoint para Checkout Session (Web)
   @UseGuards(JwtAuthGuard)
   @Post('create-checkout-session')
-  async createCheckoutSession(@Body() body: CreateCheckoutSessionDto) {
+  async createCheckoutSession(
+    @Body() body: CreateCheckoutSessionDto,
+    @CurrentUser() user: any,
+  ) {
     try {
-      const session = await this.stripeService.createCheckoutSession(body);
+      const session = await this.stripeService.createCheckoutSession(body, user);
       return { 
         sessionId: session.id,
         url: session.url 
       };
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       console.error('Error creando la sesión:', error);
       throw new InternalServerErrorException('No se pudo crear la sesión de Stripe.');
     }
@@ -93,12 +94,8 @@ export class StripeController {
   // Endpoint para crear un customer
   @UseGuards(JwtAuthGuard)
   @Post('create-customer')
-  async createCustomer(@Body() body: { email: string; name?: string; phone?: string }) {
+  async createCustomer(@Body() body: CreateCustomerDto) {
     const { email, name, phone } = body;
-
-    if (!email) {
-      throw new InternalServerErrorException('El email es requerido');
-    }
 
     try {
       const customer = await this.stripeService.createCustomer(email, name, phone);
