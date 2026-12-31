@@ -1,3 +1,4 @@
+import { getErrorMessage } from 'src/common/error-message';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateRecordatorioDto } from './dto/create-recordatorio.dto';
 import { UpdateRecordatorioDto } from './dto/update-recordatorio.dto';
@@ -26,7 +27,7 @@ export class RecordatoriosService {
       return await this.recordatorioRepository.save(recordatorio);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      throw new Error(`Error al crear el recordatorio: ${error.message}`);
+      throw new Error(`Error al crear el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
@@ -47,7 +48,7 @@ export class RecordatoriosService {
       }
       return recordatorio;
     } catch (error) {
-      throw new Error(`Error al encontrar el recordatorio: ${error.message}`);
+      throw new Error(`Error al encontrar el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
@@ -67,7 +68,7 @@ export class RecordatoriosService {
       return await this.recordatorioRepository.save(recordatorioUpdate);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      throw new Error(`Error al actualizar el recordatorio: ${error.message}`);
+      throw new Error(`Error al actualizar el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
@@ -82,7 +83,7 @@ export class RecordatoriosService {
       await this.recordatorioRepository.remove(recordatorio);
       return { message: 'Recordatorio eliminado correctamente' };
     } catch (error) {
-      throw new Error(`Error al eliminar el recordatorio: ${error.message}`);
+      throw new Error(`Error al eliminar el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
@@ -97,7 +98,7 @@ export class RecordatoriosService {
       }
       return recordatorios;
     } catch (error) {
-      throw new Error(`Error al buscar recordatorios por mascota: ${error.message}`);
+      throw new Error(`Error al buscar recordatorios por mascota: ${getErrorMessage(error)}`);
     }
   }
 

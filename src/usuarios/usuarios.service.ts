@@ -112,10 +112,11 @@ async resetPasswordWithToken(token: string, newPassword: string) {
       const { id_empresa, ...rest } = createUsuarioDto;
       let empresa: Empresa | undefined;
       if (id_empresa) {
-        empresa = await this.usuarioRepository.manager.findOne<Empresa>('Empresa', { where: { id_empresa } });
-        if (!empresa) {
+        const foundEmpresa = await this.usuarioRepository.manager.findOne<Empresa>('Empresa', { where: { id_empresa } });
+        if (!foundEmpresa) {
           throw new NotFoundException('Empresa no encontrada');
         }
+        empresa = foundEmpresa;
       }
       const nuevoUsuario = this.usuarioRepository.create({ ...rest, id_empresa: empresa });
       const { contraseña, ...usuarioGuardado } = await this.usuarioRepository.save(nuevoUsuario);
@@ -203,6 +204,9 @@ async resetPasswordWithToken(token: string, newPassword: string) {
           }
 
           const credentials = await this.findPasswordHash({ id_usuario: id });
+          if (!credentials) {
+            throw new NotFoundException('Usuario no encontrado');
+          }
           const isPasswordValid = await bcrypt.compare(
             updateUsuarioDto.currentPassword,
             credentials.contraseña,
@@ -238,6 +242,9 @@ async resetPasswordWithToken(token: string, newPassword: string) {
         relations: ['id_empresa'] 
       });
       
+      if (!usuarioActualizado) {
+        throw new NotFoundException('Usuario no encontrado');
+      }
       const { contraseña, ...rest } = usuarioActualizado;
       return rest;
 

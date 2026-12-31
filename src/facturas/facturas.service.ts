@@ -247,8 +247,7 @@ export class FacturasService {
     // cliente.id_usuario is needed for the payment confirmation email.
     const factura = await this.findOne(id, empresaId, ['cliente', 'cliente.id_usuario', 'id_empresa']);
 
-    const { id_cliente, ...rest } = updateFacturaDto as UpdateFacturaDto & { id_empresa?: unknown };
-    delete (rest as { id_empresa?: unknown }).id_empresa;
+    const { id_cliente, id_empresa: _ignoredEmpresa, ...rest } = updateFacturaDto as UpdateFacturaDto & { id_empresa?: unknown };
     if (id_cliente) {
       factura.cliente = await this.findCliente(id_cliente, empresaId as string);
     }

@@ -8,7 +8,11 @@ export class StripeService {
   private readonly stripe: Stripe;
 
   constructor(private readonly facturasService: FacturasService) {
-    this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    const secretKey = process.env.STRIPE_SECRET_KEY;
+    if (!secretKey) {
+      throw new Error('STRIPE_SECRET_KEY no está configurado');
+    }
+    this.stripe = new Stripe(secretKey, {
       apiVersion: '2025-04-30.basil',
     });
   }
@@ -73,7 +77,7 @@ export class StripeService {
       // 4. Retornar todos los datos necesarios
       return {
         paymentIntent: paymentIntent.client_secret || '',
-        ephemeralKey: ephemeralKey.secret,
+        ephemeralKey: ephemeralKey.secret ?? '',
         customer: customer.id,
         publishableKey: process.env.STRIPE_PUBLIC_KEY || '',
       };

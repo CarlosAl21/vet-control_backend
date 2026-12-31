@@ -3,7 +3,6 @@ import { CreateFotosHistorialDto } from './dto/create-fotos_historial.dto';
 import { UpdateFotosHistorialDto } from './dto/update-fotos_historial.dto';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
 import { Express } from 'express';
-import { Multer } from 'multer';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FotosHistorial } from './entities/fotos_historial.entity';
 import { Repository } from 'typeorm';
@@ -70,7 +69,7 @@ export class FotosHistorialService {
   }
 
 
-  async uploadImages(files: Array<Multer.File>) {
+  async uploadImages(files: Array<Express.Multer.File>) {
     const uploadPromises = files.map(file => this.cloudinaryService.upload(file));
     const results = await Promise.all(uploadPromises);
     return results;

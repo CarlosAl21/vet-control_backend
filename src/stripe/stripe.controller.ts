@@ -117,6 +117,10 @@ export class StripeController {
   @Post('webhook')
   async handleWebhook(@Req() req: RawBodyRequest<Request>, @Headers('stripe-signature') signature: string) {
     try {
+      // Nest only fills rawBody when the app is created with { rawBody: true }.
+      if (!req.rawBody) {
+        throw new InternalServerErrorException('Error procesando webhook');
+      }
       const event = this.stripeService.validateWebhook(req.rawBody, signature);
 
       switch (event.type) {

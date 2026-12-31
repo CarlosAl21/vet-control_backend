@@ -1,3 +1,4 @@
+import { getErrorMessage } from 'src/common/error-message';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateServicioDto } from './dto/create-servicio.dto';
 import { UpdateServicioDto } from './dto/update-servicio.dto';
@@ -26,7 +27,7 @@ export class ServiciosService {
       return this.servicioRepository.save(servicio);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      throw new Error(`Error creando el servicio: ${error.message}`);
+      throw new Error(`Error creando el servicio: ${getErrorMessage(error)}`);
     }
   }
 
@@ -48,7 +49,7 @@ export class ServiciosService {
       }
       return servicio;
     } catch (error) {
-      throw new Error(`Error al encontrar un servicio con el id ${id}: ${error.message}`);
+      throw new Error(`Error al encontrar un servicio con el id ${id}: ${getErrorMessage(error)}`);
     }
   }
 
@@ -69,7 +70,7 @@ export class ServiciosService {
       return this.servicioRepository.save(servicioUpdated);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      throw new Error(`Error actualizando el servicio con id ${id}: ${error.message}`);
+      throw new Error(`Error actualizando el servicio con id ${id}: ${getErrorMessage(error)}`);
     }
   }
 
@@ -83,7 +84,7 @@ export class ServiciosService {
       }
       return this.servicioRepository.remove(servicio);
     } catch (error) {
-      throw new Error(`Error eliminando el servicio con id ${id}: ${error.message}`);
+      throw new Error(`Error eliminando el servicio con id ${id}: ${getErrorMessage(error)}`);
     }
   }
 
@@ -95,7 +96,7 @@ export class ServiciosService {
         .where('empresa.id_empresa = :empresaId', { empresaId })
         .getMany();
     } catch (error) {
-      throw new Error(`Error al encontrar servicios de la empresa con id ${empresaId}: ${error.message}`);
+      throw new Error(`Error al encontrar servicios de la empresa con id ${empresaId}: ${getErrorMessage(error)}`);
     }
   }
 
