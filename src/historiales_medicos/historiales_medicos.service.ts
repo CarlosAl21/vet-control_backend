@@ -6,7 +6,6 @@ import { HistorialesMedico } from './entities/historiales_medico.entity';
 import { Equal, Repository } from 'typeorm';
 import { FotosHistorial } from 'src/fotos_historial/entities/fotos_historial.entity';
 import { CloudinaryService } from 'src/cloudinary/cloudinary.service';
-import * as Multer from 'multer';
 import { Mascota } from 'src/mascotas/entities/mascota.entity';
 import { Empresa } from 'src/empresas/entities/empresa.entity';
 
@@ -25,7 +24,7 @@ export class HistorialesMedicosService {
   ) {
     console.log('Servicios de historiales medicos inicializados');
   }
-  async create(createHistorialesMedicoDto: CreateHistorialesMedicoDto, files?: Array<Multer.File>) {
+  async create(createHistorialesMedicoDto: CreateHistorialesMedicoDto, files?: Array<Express.Multer.File>) {
     try {
       const { id_mascota, id_empresa, ...rest } = createHistorialesMedicoDto;
       const mascota = await this.findMascota(id_mascota);

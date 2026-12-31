@@ -1,3 +1,4 @@
+import { getErrorMessage } from 'src/common/error-message';
 import { Injectable } from '@nestjs/common';
 import { CreateDetalleHistorialDto } from './dto/create-detalle_historial.dto';
 import { UpdateDetalleHistorialDto } from './dto/update-detalle_historial.dto';
@@ -82,7 +83,7 @@ export class DetalleHistorialService {
       
     } catch (error) {
       console.error('Error creating detalleHistorial:', error);
-      throw new Error('Error al crear el detalle: ' + error.message);
+      throw new Error('Error al crear el detalle: ' + getErrorMessage(error));
     }
   }
 
@@ -104,7 +105,7 @@ export class DetalleHistorialService {
       return detalleHistorial;
     } catch (error) {
       console.error('Error finding detalleHistorial:', error);
-      throw new Error('Error al encontrar el detalle con el id: ' + id + ': ' + error.message);
+      throw new Error('Error al encontrar el detalle con el id: ' + id + ': ' + getErrorMessage(error));
       
     }
   }
@@ -122,7 +123,7 @@ export class DetalleHistorialService {
       return await this.detalleHistorialRepository.save(detalleUpdated);
     } catch (error) {
       console.error('Error updating detalleHistorial:', error);
-      throw new Error('Error al actualizar el detalle con el id: ' + id + ': ' + error.message);
+      throw new Error('Error al actualizar el detalle con el id: ' + id + ': ' + getErrorMessage(error));
     }
   }
 
@@ -137,7 +138,7 @@ export class DetalleHistorialService {
       return await this.detalleHistorialRepository.remove(detalleHistorial);
     } catch (error) {
       console.error('Error removing detalleHistorial:', error);
-      throw new Error('Error al eliminar el detalle con el id: ' + id + ': ' + error.message);
+      throw new Error('Error al eliminar el detalle con el id: ' + id + ': ' + getErrorMessage(error));
     }
   }
 
@@ -169,7 +170,7 @@ export class DetalleHistorialService {
       
     } catch (error) {
       console.error('Error finding detalles by historialId:', error);
-      throw new Error('Error al encontrar los detalles del historial con el id: ' + historialId + ': ' + error.message);
+      throw new Error('Error al encontrar los detalles del historial con el id: ' + historialId + ': ' + getErrorMessage(error));
     }
   }
 }

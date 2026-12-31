@@ -1,3 +1,4 @@
+import { getErrorMessage } from 'src/common/error-message';
 import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
 import { CreateMascotaDto } from './dto/create-mascota.dto';
 import { UpdateMascotaDto } from './dto/update-mascota.dto';
@@ -102,7 +103,7 @@ export class MascotasService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException('Error al buscar las mascotas del usuario'+ error.message);
+      throw new InternalServerErrorException('Error al buscar las mascotas del usuario'+ getErrorMessage(error));
     }
   }
 
@@ -122,7 +123,7 @@ export class MascotasService {
       if (error instanceof NotFoundException) {
         throw error;
       }
-      throw new InternalServerErrorException('Error al buscar las mascotas del usuario'+ error.message);
+      throw new InternalServerErrorException('Error al buscar las mascotas del usuario'+ getErrorMessage(error));
     }
   }
 }

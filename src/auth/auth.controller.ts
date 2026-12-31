@@ -9,7 +9,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request as ExpressRequest, Response } from 'express';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
@@ -20,6 +20,11 @@ import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import { MailService } from 'src/mail/mail.service';
 import { v4 as uuidv4 } from 'uuid';
 import { durationToMs, getJwtExpiresIn } from './jwt.config';
+
+/** Request once JwtStrategy.validate has attached the authenticated user. */
+type AuthenticatedRequest = ExpressRequest & {
+  user: { userId: string; username: string; rol: string; empresaId: number | null };
+};
 
 @ApiTags('auth')
 @Controller('auth')
@@ -80,7 +85,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Cerrar sesión' })
   async logout(
-    @Request() req,
+    @Request() req: AuthenticatedRequest,
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.authService.logout(req.user.userId);
@@ -91,7 +96,7 @@ export class AuthController {
   @Get('Profile')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Obtener perfil del usuario autenticado' })
-  getProfile(@Request() req) {
+  getProfile(@Request() req: AuthenticatedRequest) {
     return req.user;
   }
 

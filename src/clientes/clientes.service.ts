@@ -1,3 +1,4 @@
+import { getErrorMessage } from 'src/common/error-message';
 import { Requester, userAccess } from 'src/auth/user-access';
 import {
   Injectable,
@@ -54,7 +55,7 @@ export class ClientesService {
     } catch (error) {
       console.error('Error al validar el usuario:', error);
       throw new InternalServerErrorException(
-        'Error al validar el usuario' + error.message,
+        'Error al validar el usuario' + getErrorMessage(error),
       );
     }
   }
