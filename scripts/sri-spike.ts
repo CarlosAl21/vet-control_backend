@@ -81,7 +81,22 @@ function parseArgs(argv: string[]): Args {
     else if (raw.startsWith('--clave=')) args.clave = raw.slice('--clave='.length);
     else throw new Error(`Unknown argument: ${raw}`);
   }
+  if (!args.help) assertCompatibleArgs(args);
   return args;
+}
+
+/** Rejects options that the selected mode would otherwise drop silently. */
+function assertCompatibleArgs(args: Args): void {
+  if (args.clave !== undefined && !/^\d{49}$/.test(args.clave)) throw new Error('--clave must be 49 digits');
+  const modes = [
+    args.dryRun && '--dry-run',
+    args.clave !== undefined && '--clave',
+    args.selftestSign && '--selftest-sign',
+  ].filter(Boolean);
+  if (modes.length > 1) throw new Error(`Options cannot be combined: ${modes.join(', ')}`);
+  if (args.secuencial !== undefined && (args.clave !== undefined || args.selftestSign)) {
+    throw new Error(`--secuencial cannot be combined with ${modes[0]}`);
+  }
 }
 
 function printHelp(): void {
@@ -660,8 +675,7 @@ async function run(): Promise<number> {
     return verified ? 0 : 1;
   }
 
-  if (args.clave) {
-    if (!/^\d{49}$/.test(args.clave)) throw new Error('--clave must be 49 digits');
+  if (args.clave !== undefined) {
     selfTest();
     const response = await queryAutorizacion(args.clave);
     const autorizacion = firstTag(response, 'autorizacion');
