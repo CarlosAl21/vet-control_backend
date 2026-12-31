@@ -51,6 +51,7 @@ export class UsuariosController {
 
   @Get(':id')
   @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA, Role.USUARIO)
   @ApiOperation({ summary: 'Obtener un usuario por ID (admin, o el propio usuario)' })
   @ApiParam({ name: 'id', description: 'ID del usuario' })
   @ApiResponse({ status: 200, description: 'Usuario encontrado' })
@@ -61,6 +62,7 @@ export class UsuariosController {
 
   @Patch(':id')
   @UseGuards(RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA, Role.USUARIO)
   @ApiOperation({ summary: 'Actualizar un usuario (admin, o el propio perfil)' })
   @ApiParam({ name: 'id', description: 'ID del usuario a actualizar' })
   @ApiResponse({ status: 200, description: 'Usuario actualizado exitosamente' })
