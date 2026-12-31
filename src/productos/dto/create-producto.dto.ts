@@ -1,7 +1,6 @@
 import { Type } from "class-transformer";
 import { IsNotEmpty, IsNumber, IsOptional, IsString } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { Empresa } from "src/empresas/entities/empresa.entity";
 import { Subcategoria } from "src/subcategorias/entities/subcategoria.entity";
 import { DeepPartial } from "typeorm";
 
@@ -38,11 +37,4 @@ export class CreateProductoDto {
     })
     @IsOptional()
     id_subcategoria?: DeepPartial<Subcategoria>;
-
-    @ApiProperty({
-        example: { id_empresa: '661faed5b2c7a3f8a41c9a1b' },
-        description: 'ID de la empresa a la que pertenece el producto',
-    })
-    @IsNotEmpty()
-    id_empresa: DeepPartial<Empresa>;
 }

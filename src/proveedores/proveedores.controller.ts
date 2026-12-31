@@ -33,8 +33,9 @@ export class ProveedoresController {
   @ApiOperation({ summary: 'Crear un nuevo proveedor' })
   @ApiResponse({ status: 201, description: 'Proveedor creado exitosamente' })
   @ApiResponse({ status: 400, description: 'Datos inválidos' })
-  create(@Body() createProveedoreDto: CreateProveedoreDto) {
-    return this.proveedoresService.create(createProveedoreDto);
+  @ApiResponse({ status: 403, description: 'Usuario sin empresa' })
+  create(@Body() createProveedoreDto: CreateProveedoreDto, @CurrentUser() user: any) {
+    return this.proveedoresService.create(createProveedoreDto, user.empresaId);
   }
 
   @Get()
@@ -53,8 +54,8 @@ export class ProveedoresController {
   @ApiParam({ name: 'id', description: 'ID del proveedor' })
   @ApiResponse({ status: 200, description: 'Proveedor encontrado' })
   @ApiResponse({ status: 404, description: 'Proveedor no encontrado' })
-  findOne(@Param('id') id: string) {
-    return this.proveedoresService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.proveedoresService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -67,8 +68,9 @@ export class ProveedoresController {
   update(
     @Param('id') id: string,
     @Body() updateProveedoreDto: UpdateProveedoreDto,
+    @CurrentUser() user: any,
   ) {
-    return this.proveedoresService.update(id, updateProveedoreDto);
+    return this.proveedoresService.update(id, updateProveedoreDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -78,7 +80,7 @@ export class ProveedoresController {
   @ApiParam({ name: 'id', description: 'ID del proveedor a eliminar' })
   @ApiResponse({ status: 200, description: 'Proveedor eliminado correctamente' })
   @ApiResponse({ status: 404, description: 'Proveedor no encontrado' })
-  remove(@Param('id') id: string) {
-    return this.proveedoresService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.proveedoresService.remove(id, user.empresaId);
   }
 }
