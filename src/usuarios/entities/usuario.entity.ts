@@ -40,7 +40,7 @@ export class Usuario {
     @Column({ type: 'varchar', length: 255, select: false })
     contraseña: string;
     @ApiProperty({ example: 'ea45qw845651qwd' , description: 'Token de restablecimiento de contraseña' })
-    @Column({ nullable: true, select: false })
+    @Column({ type: 'varchar', nullable: true, select: false })
     resetPasswordToken?: string | null;
 
     @ApiProperty({ example: '2023-10-01T12:00:00Z', description: 'Fecha de expiración del token de restablecimiento de contraseña' })
