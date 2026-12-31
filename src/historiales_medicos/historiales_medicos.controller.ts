@@ -31,8 +31,8 @@ export class HistorialesMedicosController {
   @ApiResponse({ status: 201, description: 'Historial médico creado correctamente.' })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  create(@Body() createHistorialesMedicoDto: CreateHistorialesMedicoDto) {
-    return this.historialesMedicosService.create(createHistorialesMedicoDto);
+  create(@Body() createHistorialesMedicoDto: CreateHistorialesMedicoDto, @CurrentUser() user: any) {
+    return this.historialesMedicosService.create(createHistorialesMedicoDto, user.empresaId);
   }
 
   @Get()
@@ -53,8 +53,8 @@ export class HistorialesMedicosController {
   @ApiResponse({ status: 200, description: 'Historial médico encontrado.' })
   @ApiResponse({ status: 404, description: 'Historial médico no encontrado.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  findOne(@Param('id') id: string) {
-    return this.historialesMedicosService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.historialesMedicosService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -67,8 +67,8 @@ export class HistorialesMedicosController {
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
   @ApiResponse({ status: 404, description: 'Historial médico no encontrado.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  update(@Param('id') id: string, @Body() updateHistorialesMedicoDto: UpdateHistorialesMedicoDto) {
-    return this.historialesMedicosService.update(id, updateHistorialesMedicoDto);
+  update(@Param('id') id: string, @Body() updateHistorialesMedicoDto: UpdateHistorialesMedicoDto, @CurrentUser() user: any) {
+    return this.historialesMedicosService.update(id, updateHistorialesMedicoDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -79,8 +79,8 @@ export class HistorialesMedicosController {
   @ApiResponse({ status: 200, description: 'Historial médico eliminado correctamente.' })
   @ApiResponse({ status: 404, description: 'Historial médico no encontrado.' })
   @ApiResponse({ status: 401, description: 'No autorizado.' })
-  remove(@Param('id') id: string) {
-    return this.historialesMedicosService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.historialesMedicosService.remove(id, user.empresaId);
   }
 
   @Get('mascota/:id')
@@ -89,7 +89,7 @@ export class HistorialesMedicosController {
   @ApiParam({ name: 'id', description: 'ID de la mascota', example: 'masc123' })
   @ApiResponse({ status: 200, description: 'Lista de historiales médicos para la mascota.' })
   @ApiResponse({ status: 404, description: 'Mascota no encontrada o sin historiales médicos.' })
-  findByMascotaId(@Param('id') mascotaId: string) {
-    return this.historialesMedicosService.FindByMascotaId(mascotaId);
+  findByMascotaId(@Param('id') mascotaId: string, @CurrentUser() user: any) {
+    return this.historialesMedicosService.FindByMascotaId(mascotaId, user);
   }
 }

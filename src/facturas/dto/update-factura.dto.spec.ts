@@ -16,4 +16,10 @@ describe('UpdateFacturaDto clinic scope', () => {
     const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
     expect(errors.map((e) => e.property)).toContain('id_empresa');
   });
+
+  it('does not accept total or estado from the client', async () => {
+    const dto = plainToInstance(UpdateFacturaDto, { total: 5, estado: 'pagado' });
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+    expect(errors.map((e) => e.property)).toEqual(expect.arrayContaining(['total', 'estado']));
+  });
 });

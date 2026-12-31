@@ -1,6 +1,5 @@
 import { DeepPartial } from 'typeorm';
 import { IsEmail, IsNotEmpty, IsOptional, IsString } from "class-validator";
-import { Empresa } from "src/empresas/entities/empresa.entity";
 import { ApiProperty } from '@nestjs/swagger';
 import { Usuario } from 'src/usuarios/entities/usuario.entity';
 
@@ -24,10 +23,6 @@ export class CreateClienteDto {
     @IsString()
     @IsOptional()
     direccion?: string;
-
-    @ApiProperty({ type: () => Empresa, description: 'Empresa asociada al cliente' })
-    @IsNotEmpty()
-    id_empresa: DeepPartial<Empresa>;
 
     @ApiProperty({ type: () => Usuario, description: 'Cuenta de usuario vinculada (opcional)', required: false })
     @IsOptional()

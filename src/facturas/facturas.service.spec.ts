@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Equal } from 'typeorm';
 import { FacturasService } from './facturas.service';
 
@@ -68,6 +68,19 @@ describe('FacturasService clinic scope', () => {
       });
     });
 
+    it('ignores a client total and estado on create', async () => {
+      clienteRepo.findOne.mockResolvedValue({ id_cliente: 'c-1' });
+
+      await service.create(
+        { total: 999, estado: 'pagado', id_cliente: 'c-1' } as any,
+        'emp-1',
+      );
+
+      const created = facturaRepo.create.mock.calls[0][0];
+      expect(created.total).toBe(0);
+      expect(created.estado).toBe('pendiente');
+    });
+
     it('throws ForbiddenException when the user has no empresa', async () => {
       await expect(
         service.create({ total: 10, id_cliente: 'c-1' } as any, null),
@@ -124,17 +137,18 @@ describe('FacturasService clinic scope', () => {
       );
     });
 
-    it('cannot move the factura to another clinic via the body', async () => {
+    it('cannot move the factura to another clinic via the body and ignores client total/estado', async () => {
       facturaRepo.findOne.mockResolvedValue(ownedFactura());
 
       const saved = await service.update(
         7,
-        { total: 5, id_empresa: { id_empresa: 'emp-other' } } as any,
+        { total: 5, estado: 'pagado', id_empresa: { id_empresa: 'emp-other' } } as any,
         'emp-1',
       );
 
       expect(saved.id_empresa).toEqual({ id_empresa: 'emp-1' });
-      expect(saved.total).toBe(5);
+      expect(saved.total).toBe(100);
+      expect(saved.estado).toBe('pendiente');
     });
 
     it('rejects reassigning the cliente to one from another clinic', async () => {
@@ -182,6 +196,73 @@ describe('FacturasService clinic scope', () => {
         relations: ['cliente', 'detalles', 'detalles.id_lote'],
       });
       expect(result).toHaveLength(1);
+    });
+  });
+
+  describe('findForPayment', () => {
+    const paymentFactura = (overrides: object = {}) => ({
+      ...ownedFactura(),
+      cliente: {
+        id_cliente: 'c-1',
+        id_usuario: { id_usuario: 'u-owner', email: 'owner@example.com' },
+      },
+      ...overrides,
+    });
+
+    it('allows staff of the owning clinic and loads payment relations', async () => {
+      facturaRepo.findOne.mockResolvedValue(paymentFactura());
+
+      const factura = await service.findForPayment(7, {
+        userId: 'u-staff',
+        rol: 'admin',
+        empresaId: 'emp-1',
+      });
+
+      expect(factura.id_factura).toBe(7);
+      expect(facturaRepo.findOne).toHaveBeenCalledWith({
+        where: { id_factura: 7 },
+        relations: ['cliente', 'cliente.id_usuario', 'id_empresa'],
+      });
+    });
+
+    it('allows the owning cliente', async () => {
+      facturaRepo.findOne.mockResolvedValue(paymentFactura());
+
+      await expect(
+        service.findForPayment(7, { userId: 'u-owner', rol: 'usuario', empresaId: null }),
+      ).resolves.toEqual(expect.objectContaining({ id_factura: 7 }));
+    });
+
+    it('answers 404 for staff of another clinic', async () => {
+      facturaRepo.findOne.mockResolvedValue(paymentFactura());
+
+      await expect(
+        service.findForPayment(7, { userId: 'u-staff', rol: 'admin', empresaId: 'emp-other' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('answers 404 for a cliente that does not own the factura', async () => {
+      facturaRepo.findOne.mockResolvedValue(paymentFactura());
+
+      await expect(
+        service.findForPayment(7, { userId: 'u-other', rol: 'usuario', empresaId: null }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('answers 404 when the factura does not exist', async () => {
+      facturaRepo.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.findForPayment(7, { userId: 'u-staff', rol: 'admin', empresaId: 'emp-1' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('rejects an already pagado factura with 400', async () => {
+      facturaRepo.findOne.mockResolvedValue(paymentFactura({ estado: 'pagado' }));
+
+      await expect(
+        service.findForPayment(7, { userId: 'u-staff', rol: 'admin', empresaId: 'emp-1' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 

@@ -49,8 +49,8 @@ export class MascotasController {
       },
     },
   })
-  create(@Body() createMascotaDto: CreateMascotaDto) {
-    return this.mascotasService.create(createMascotaDto);
+  create(@Body() createMascotaDto: CreateMascotaDto, @CurrentUser() user: any) {
+    return this.mascotasService.create(createMascotaDto, user.empresaId);
   }
 
   @Get()
@@ -69,8 +69,8 @@ export class MascotasController {
   @ApiParam({ name: 'id', description: 'ID de la mascota' })
   @ApiResponse({ status: 200, description: 'Mascota encontrada' })
   @ApiResponse({ status: 404, description: 'Mascota no encontrada' })
-  findOne(@Param('id') id: string) {
-    return this.mascotasService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.mascotasService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -101,8 +101,8 @@ export class MascotasController {
       },
     },
   })
-  update(@Param('id') id: string, @Body() updateMascotaDto: UpdateMascotaDto) {
-    return this.mascotasService.update(id, updateMascotaDto);
+  update(@Param('id') id: string, @Body() updateMascotaDto: UpdateMascotaDto, @CurrentUser() user: any) {
+    return this.mascotasService.update(id, updateMascotaDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -112,8 +112,8 @@ export class MascotasController {
   @ApiParam({ name: 'id', description: 'ID de la mascota a eliminar' })
   @ApiResponse({ status: 200, description: 'Mascota eliminada correctamente' })
   @ApiResponse({ status: 404, description: 'Mascota no encontrada' })
-  remove(@Param('id') id: string) {
-    return this.mascotasService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.mascotasService.remove(id, user.empresaId);
   }
 
   @Get('owner/:id')
@@ -144,8 +144,8 @@ export class MascotasController {
     },
   })
   @ApiResponse({ status: 404, description: 'Usuario o mascotas no encontradas' })
-  findByUser(@Param('id') id: string) {
-    return this.mascotasService.findByIdUser(id);
+  findByUser(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.mascotasService.findByIdUser(id, user);
   }
 
   @Get('emailOwner/:email')
@@ -176,7 +176,7 @@ export class MascotasController {
     },
   })
   @ApiResponse({ status: 404, description: 'Usuario o mascotas no encontradas' })
-  findByUserEmail(@Param('email') email: string) {
-    return this.mascotasService.findByUserEmail(email);
+  findByUserEmail(@Param('email') email: string, @CurrentUser() user: any) {
+    return this.mascotasService.findByUserEmail(email, user);
   }
 }

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, NotFoundException, InternalServerErrorException, ForbiddenException } from '@nestjs/common';
 import { CreateProductoDto } from './dto/create-producto.dto';
 import { UpdateProductoDto } from './dto/update-producto.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -10,26 +10,41 @@ export class ProductosService {
   constructor(@InjectRepository(Producto) private productoRepository: Repository<Producto>) {
     console.log('Servicios de productos inicializados');
   }
-  async create(createProductoDto: CreateProductoDto) {
+  async create(createProductoDto: CreateProductoDto, empresaId: string | null) {
     try {
-      const nuevoProducto = this.productoRepository.create(createProductoDto);
+      if (!empresaId) {
+        throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
+      }
+      // The tenant always comes from the JWT; any body id_empresa is discarded.
+      const { id_empresa, ...rest } = createProductoDto as CreateProductoDto & { id_empresa?: unknown };
+      const nuevoProducto = this.productoRepository.create({
+        ...rest,
+        id_empresa: { id_empresa: empresaId },
+      });
       return await this.productoRepository.save(nuevoProducto);
     } catch (error) {
       console.error('Error al crear el producto', error);
+      if (error instanceof ForbiddenException) {
+        throw error;
+      }
       throw new InternalServerErrorException('Error al crear el producto');
     }
   }
 
-  findAll(empresaId: string) {
+  findAll(empresaId: string | null) {
     return this.productoRepository.find({
       where: { id_empresa: Equal(empresaId) },
       relations: ['id_subcategoria', 'id_empresa'],
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, empresaId: string | null) {
     try {
-      const producto = await this.productoRepository.findOne({ where: {id_producto:id}, relations: ['id_subcategoria', 'id_empresa'] });
+      // Equal() keeps the tenant filter even when empresaId is null (no rows -> 404).
+      const producto = await this.productoRepository.findOne({
+        where: { id_producto: id, id_empresa: Equal(empresaId) },
+        relations: ['id_subcategoria', 'id_empresa'],
+      });
       if (!producto) {
         throw new NotFoundException('Producto no encontrado');
       }
@@ -43,13 +58,17 @@ export class ProductosService {
     }
   }
 
-  async update(id: string, updateProductoDto: UpdateProductoDto) {
+  async update(id: string, updateProductoDto: UpdateProductoDto, empresaId: string | null) {
     try {
-      const producto = await this.productoRepository.findOne({ where: {id_producto:id} });
+      const producto = await this.productoRepository.findOne({
+        where: { id_producto: id, id_empresa: Equal(empresaId) },
+      });
       if (!producto) {
         throw new NotFoundException('Producto no encontrado');
       }
-      this.productoRepository.merge(producto, updateProductoDto);
+      // The tenant always comes from the JWT; any body id_empresa is discarded.
+      const { id_empresa, ...rest } = updateProductoDto as UpdateProductoDto & { id_empresa?: unknown };
+      this.productoRepository.merge(producto, rest);
       return await this.productoRepository.save(producto);
     } catch (error) {
       console.error('Error al actualizar el producto', error);
@@ -60,9 +79,11 @@ export class ProductosService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, empresaId: string | null) {
     try {
-      const producto = await this.productoRepository.findOne({ where: {id_producto:id} });
+      const producto = await this.productoRepository.findOne({
+        where: { id_producto: id, id_empresa: Equal(empresaId) },
+      });
       if (!producto) {
         throw new NotFoundException('Producto no encontrado');
       }

@@ -3,6 +3,7 @@ import { Requester, userAccess } from 'src/auth/user-access';
 import {
   Injectable,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -70,8 +71,15 @@ export class ClientesService {
     return password;
   }
 
-  async create(createClienteDto: CreateClienteDto, email: string) {
+  async create(createClienteDto: CreateClienteDto, email: string, empresaId: string | null) {
+    if (!empresaId) {
+      throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
+    }
     try {
+      const { id_empresa: _ignored, ...datos } = createClienteDto as CreateClienteDto & {
+        id_empresa?: unknown;
+      };
+      const datosBase = { ...datos, id_empresa: { id_empresa: empresaId } as Empresa };
       const usuarioExistente = await this.validateUserExists(
         email,
       );
@@ -97,8 +105,10 @@ export class ClientesService {
 
         // Never return the freshly hashed password inside the cliente response
         const { contraseña, ...usuarioSinContraseña } = usuarioSave;
-        createClienteDto.id_usuario = usuarioSinContraseña as Usuario;
-        const nuevoCliente = this.clienteRepository.create(createClienteDto);
+        const nuevoCliente = this.clienteRepository.create({
+          ...datosBase,
+          id_usuario: usuarioSinContraseña as Usuario,
+        });
         const clienteSave = await this.clienteRepository.save(nuevoCliente);
         return clienteSave;
       }
@@ -106,8 +116,10 @@ export class ClientesService {
         throw new BadRequestException('El email no es válido');
       }
 
-      createClienteDto.id_usuario = usuarioExistente;
-      const nuevoCliente = this.clienteRepository.create(createClienteDto);
+      const nuevoCliente = this.clienteRepository.create({
+        ...datosBase,
+        id_usuario: usuarioExistente,
+      });
       const clienteSave = await this.clienteRepository.save(nuevoCliente);
       return clienteSave;
     } catch (error) {
@@ -126,10 +138,10 @@ export class ClientesService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, empresaId: string | null) {
     try {
       const cliente = await this.clienteRepository.findOne({
-        where: { id_cliente: id },
+        where: { id_cliente: id, id_empresa: Equal(empresaId) },
         relations: ['id_empresa'],
       });
       if (!cliente) {
@@ -145,15 +157,19 @@ export class ClientesService {
     }
   }
 
-  async update(id: string, updateClienteDto: UpdateClienteDto) {
+  async update(id: string, updateClienteDto: UpdateClienteDto, empresaId: string | null) {
     try {
-      const cliente = await this.clienteRepository.findOneBy({
-        id_cliente: id,
+      const cliente = await this.clienteRepository.findOne({
+        where: { id_cliente: id, id_empresa: Equal(empresaId) },
       });
       if (!cliente) {
         throw new NotFoundException('Cliente no encontrado');
       }
-      this.clienteRepository.merge(cliente, updateClienteDto);
+      // The usuario link is fixed at creation; staff cannot re-point it to another account.
+      const { id_empresa: _ignored, id_usuario: _usuario, ...rest } = updateClienteDto as UpdateClienteDto & {
+        id_empresa?: unknown;
+      };
+      this.clienteRepository.merge(cliente, rest);
       return await this.clienteRepository.save(cliente);
     } catch (error) {
       console.error('Error al actualizar el cliente:', error);
@@ -167,10 +183,10 @@ export class ClientesService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, empresaId: string | null) {
     try {
-      const cliente = await this.clienteRepository.findOneBy({
-        id_cliente: id,
+      const cliente = await this.clienteRepository.findOne({
+        where: { id_cliente: id, id_empresa: Equal(empresaId) },
       });
       if (!cliente) {
         throw new NotFoundException('Cliente no encontrado');
@@ -185,10 +201,10 @@ export class ClientesService {
     }
   }
 
-  async obtenerMascotasPorCliente(id: string) {
+  async obtenerMascotasPorCliente(id: string, empresaId: string | null) {
     try {
       const cliente = await this.clienteRepository.findOne({
-        where: { id_cliente: id },
+        where: { id_cliente: id, id_empresa: Equal(empresaId) },
         relations: ['id_usuario', 'id_usuario.mascotas'],
       });
       if (!cliente) {
@@ -234,8 +250,14 @@ export class ClientesService {
     }
   }
 
-  async FindByEmail(email: string, empresaId: string) {
+  async FindByEmail(email: string, empresaId: string | null, requestedEmpresaId?: string) {
     try {
+      if (
+        !empresaId ||
+        (requestedEmpresaId !== undefined && requestedEmpresaId !== empresaId)
+      ) {
+        throw new NotFoundException('Empresa no encontrada');
+      }
       const usuario = await this.usuarioRepository.findOne({
         where: { email: email },
       });

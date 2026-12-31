@@ -7,6 +7,7 @@ import { RolesGuard } from 'src/auth/roles.guard';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { Roles } from 'src/auth/decorators/roles.decorator';
 import { Role } from 'src/auth/enums/role.enum';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 
 @ApiTags('Recordatorios')
 @Controller('recordatorios')
@@ -35,8 +36,8 @@ export class RecordatoriosController {
   })
   @ApiResponse({ status: 201, description: 'Recordatorio creado correctamente.' })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
-  create(@Body() createRecordatorioDto: CreateRecordatorioDto) {
-    return this.recordatoriosService.create(createRecordatorioDto);
+  create(@Body() createRecordatorioDto: CreateRecordatorioDto, @CurrentUser() user: any) {
+    return this.recordatoriosService.create(createRecordatorioDto, user.empresaId);
   }
 
   @Get()
@@ -44,8 +45,8 @@ export class RecordatoriosController {
   @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA)
   @ApiOperation({ summary: 'Obtener todos los recordatorios' })
   @ApiResponse({ status: 200, description: 'Listado de recordatorios.' })
-  findAll() {
-    return this.recordatoriosService.findAll();
+  findAll(@CurrentUser() user: any) {
+    return this.recordatoriosService.findAll(user.empresaId);
   }
 
   @Get(':id')
@@ -55,8 +56,8 @@ export class RecordatoriosController {
   @ApiParam({ name: 'id', description: 'ID del recordatorio', example: 'recor123' })
   @ApiResponse({ status: 200, description: 'Recordatorio encontrado.' })
   @ApiResponse({ status: 404, description: 'Recordatorio no encontrado.' })
-  findOne(@Param('id') id: string) {
-    return this.recordatoriosService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.recordatoriosService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -82,8 +83,8 @@ export class RecordatoriosController {
   })
   @ApiResponse({ status: 200, description: 'Recordatorio actualizado correctamente.' })
   @ApiResponse({ status: 404, description: 'Recordatorio no encontrado.' })
-  update(@Param('id') id: string, @Body() updateRecordatorioDto: UpdateRecordatorioDto) {
-    return this.recordatoriosService.update(id, updateRecordatorioDto);
+  update(@Param('id') id: string, @Body() updateRecordatorioDto: UpdateRecordatorioDto, @CurrentUser() user: any) {
+    return this.recordatoriosService.update(id, updateRecordatorioDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -93,8 +94,8 @@ export class RecordatoriosController {
   @ApiParam({ name: 'id', description: 'ID del recordatorio a eliminar', example: 'recor123' })
   @ApiResponse({ status: 200, description: 'Recordatorio eliminado correctamente.' })
   @ApiResponse({ status: 404, description: 'Recordatorio no encontrado.' })
-  remove(@Param('id') id: string) {
-    return this.recordatoriosService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.recordatoriosService.remove(id, user.empresaId);
   }
 
   @Get('mascota/:id_mascota')
@@ -103,7 +104,7 @@ export class RecordatoriosController {
   @ApiParam({ name: 'id_mascota', description: 'ID de la mascota', example: 'mascota123' })
   @ApiResponse({ status: 200, description: 'Listado de recordatorios para la mascota.' })
   @ApiResponse({ status: 404, description: 'Mascota no encontrada o sin recordatorios.' })
-  findByMascota(@Param('id_mascota') id_mascota: string) {
-    return this.recordatoriosService.findByMascotaId(id_mascota);
+  findByMascota(@Param('id_mascota') id_mascota: string, @CurrentUser() user: any) {
+    return this.recordatoriosService.findByMascotaId(id_mascota, user);
   }
 }

@@ -17,13 +17,19 @@ const mockQb = () => {
 
 const mockRepo = () => {
   const qb = mockQb();
+  const sumQb: Record<string, jest.Mock> = {};
+  for (const m of ['select', 'where']) sumQb[m] = jest.fn(() => sumQb);
+  sumQb.getRawOne = jest.fn(async () => ({ total: '10' }));
   const txManager = {
     create: jest.fn((_entity, data) => data),
     save: jest.fn(async (data) => data),
     remove: jest.fn(async (data) => data),
+    createQueryBuilder: jest.fn(() => sumQb),
+    update: jest.fn(async () => ({ affected: 1 })),
   };
   return {
     qb,
+    sumQb,
     createQueryBuilder: jest.fn(() => qb),
     findOne: jest.fn(),
     create: jest.fn((data) => data),
@@ -229,6 +235,50 @@ describe('DetalleFacturaService clinic scope', () => {
       expect(lotesService.descontarStock).not.toHaveBeenCalled();
       expect(detalleRepo.manager.tx.save).not.toHaveBeenCalled();
     });
+
+    it('recomputes the factura total from persisted detalles in the same transaction', async () => {
+      const { service, detalleRepo } = setup();
+      detalleRepo.sumQb.getRawOne.mockResolvedValue({ total: '12.34' });
+
+      await service.create(baseDto() as any, 'emp-1');
+
+      expect(detalleRepo.manager.tx.createQueryBuilder).toHaveBeenCalledWith(DetalleFactura, 'detalle');
+      expect(detalleRepo.sumQb.where).toHaveBeenCalledWith('detalle.id_factura = :idFactura', { idFactura: 1 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledWith(Factura, { id_factura: 1 }, { total: 12.34 });
+    });
+
+    it('rounds the subtotal to 2 decimals', async () => {
+      const { service, detalleRepo } = setup();
+
+      await service.create({ ...baseDto(), cantidad: 3, precio_unitario: 0.1 } as any, 'emp-1');
+
+      expect(detalleRepo.manager.tx.create).toHaveBeenCalledWith(
+        DetalleFactura,
+        expect.objectContaining({ subtotal: 0.3 }),
+      );
+    });
+
+    it('rejects cantidad < 1 before touching stock or saving', async () => {
+      const { service, detalleRepo, lotesService } = setup();
+
+      await expect(
+        service.create({ ...baseDto(), cantidad: 0 } as any, 'emp-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(lotesService.descontarStock).not.toHaveBeenCalled();
+      expect(detalleRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(detalleRepo.manager.tx.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects negative precio_unitario before touching stock or saving', async () => {
+      const { service, detalleRepo, lotesService } = setup();
+
+      await expect(
+        service.create({ ...baseDto(), precio_unitario: -0.01 } as any, 'emp-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(lotesService.descontarStock).not.toHaveBeenCalled();
+      expect(detalleRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(detalleRepo.manager.tx.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('update', () => {
@@ -282,6 +332,68 @@ describe('DetalleFacturaService clinic scope', () => {
       expect(result).toEqual(
         expect.objectContaining({ cantidad: 3, subtotal: 15 }),
       );
+    });
+
+    it('recomputes the factura total after updating a detalle', async () => {
+      const { service, detalleRepo } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+      detalleRepo.sumQb.getRawOne.mockResolvedValue({ total: '15' });
+
+      await service.update('d-1', { cantidad: 3 } as any, 'emp-1');
+
+      expect(detalleRepo.manager.tx.createQueryBuilder).toHaveBeenCalledWith(DetalleFactura, 'detalle');
+      expect(detalleRepo.sumQb.where).toHaveBeenCalledWith('detalle.id_factura = :idFactura', { idFactura: 1 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledWith(Factura, { id_factura: 1 }, { total: 15 });
+    });
+
+    it('recomputes both facturas when moving the detalle to another factura', async () => {
+      const { service, detalleRepo } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+      detalleRepo.manager.findOne.mockResolvedValue({ id_factura: 9 });
+      detalleRepo.sumQb.getRawOne.mockResolvedValue({ total: '25' });
+
+      await service.update('d-1', { id_factura: { id_factura: 9 } } as any, 'emp-1');
+
+      expect(detalleRepo.sumQb.where).toHaveBeenCalledWith('detalle.id_factura = :idFactura', { idFactura: 9 });
+      expect(detalleRepo.sumQb.where).toHaveBeenCalledWith('detalle.id_factura = :idFactura', { idFactura: 1 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledWith(Factura, { id_factura: 9 }, { total: 25 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledWith(Factura, { id_factura: 1 }, { total: 25 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('rounds the updated subtotal to 2 decimals', async () => {
+      const { service, detalleRepo } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+
+      const result = await service.update(
+        'd-1',
+        { cantidad: 3, precio_unitario: 0.1 } as any,
+        'emp-1',
+      );
+
+      expect(result).toEqual(expect.objectContaining({ subtotal: 0.3 }));
+    });
+
+    it('rejects cantidad < 1 before saving or touching stock', async () => {
+      const { service, detalleRepo, lotesService } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+
+      await expect(
+        service.update('d-1', { cantidad: 0 } as any, 'emp-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(detalleRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(lotesService.descontarStock).not.toHaveBeenCalled();
+    });
+
+    it('rejects negative precio_unitario before saving or touching stock', async () => {
+      const { service, detalleRepo, lotesService } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+
+      await expect(
+        service.update('d-1', { precio_unitario: -1 } as any, 'emp-1'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(detalleRepo.manager.transaction).not.toHaveBeenCalled();
+      expect(lotesService.descontarStock).not.toHaveBeenCalled();
     });
   });
 
@@ -390,6 +502,18 @@ describe('DetalleFacturaService clinic scope', () => {
         NotFoundException,
       );
       expect(detalleRepo.manager.tx.remove).not.toHaveBeenCalled();
+    });
+
+    it('recomputes the factura total after deleting a detalle', async () => {
+      const { service, detalleRepo } = setup();
+      detalleRepo.qb.getOne.mockResolvedValue(ownedDetalle());
+      detalleRepo.sumQb.getRawOne.mockResolvedValue({ total: '0' });
+
+      await service.remove('d-1', 'emp-1');
+
+      expect(detalleRepo.manager.tx.createQueryBuilder).toHaveBeenCalledWith(DetalleFactura, 'detalle');
+      expect(detalleRepo.sumQb.where).toHaveBeenCalledWith('detalle.id_factura = :idFactura', { idFactura: 1 });
+      expect(detalleRepo.manager.tx.update).toHaveBeenCalledWith(Factura, { id_factura: 1 }, { total: 0 });
     });
   });
 });

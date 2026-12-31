@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 import { DeepPartial } from 'typeorm';
 import { Factura } from 'src/facturas/entities/factura.entity';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -19,6 +19,7 @@ export class CreateDetalleFacturaDto {
   })
   @Type(() => Number)
   @IsInt()
+  @Min(1)
   @IsNotEmpty()
   cantidad: number;
 
@@ -28,17 +29,9 @@ export class CreateDetalleFacturaDto {
   })
   @Type(() => Number)
   @IsNumber()
+  @Min(0)
   @IsNotEmpty()
   precio_unitario: number;
-
-  @ApiProperty({
-    description: 'Subtotal (cantidad * precio unitario)',
-    example: 155,
-  })
-  @Type(() => Number)
-  @IsNumber()
-  @IsNotEmpty()
-  subtotal: number;
 
   @ApiProperty({
     description: 'ID de la factura relacionada',
@@ -56,4 +49,9 @@ export class CreateDetalleFacturaDto {
   @IsString()
   @IsNotEmpty()
   id_lote?: string;
+
+  /** Ignored by the server (it always computes cantidad * precio_unitario); kept only for numeric transform compatibility. */
+  @ApiPropertyOptional({ deprecated: true, description: 'Ignorado: el servidor calcula el subtotal' })
+  @Type(() => Number)
+  subtotal?: number;
 }

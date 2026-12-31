@@ -8,27 +8,33 @@ const mockRepo = () => ({
   merge: jest.fn((target, data) => Object.assign(target, data)),
 });
 
+const mascotaQuery = (result: unknown) => ({
+  innerJoin: jest.fn().mockReturnThis(),
+  where: jest.fn().mockReturnThis(),
+  getOne: jest.fn().mockResolvedValue(result),
+});
+
 describe('RecordatoriosService relation ids', () => {
-  it('create looks up the mascota by its plain string id', async () => {
+  it('create looks up the clinic mascota and stores it by relation', async () => {
     const recordatorioRepo = mockRepo();
-    const mascotaRepo = mockRepo();
-    mascotaRepo.findOne.mockResolvedValue({ id_mascota: 'm-1' });
+    const mascotaRepo = { ...mockRepo(), createQueryBuilder: jest.fn() };
+    mascotaRepo.createQueryBuilder.mockReturnValue(mascotaQuery({ id_mascota: 'm-1' }));
     const service = new RecordatoriosService(recordatorioRepo as any, mascotaRepo as any);
 
-    await service.create({ id_mascota: 'm-1' } as any);
+    await service.create({ id_mascota: 'm-1' } as any, 'emp-1');
 
-    expect(mascotaRepo.findOne).toHaveBeenCalledWith({ where: { id_mascota: 'm-1' } });
+    expect(mascotaRepo.createQueryBuilder).toHaveBeenCalledWith('mascota');
     expect(recordatorioRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({ id_mascota: { id_mascota: 'm-1' } }),
     );
   });
 
-  it('create throws NotFoundException when the mascota does not exist', async () => {
-    const mascotaRepo = mockRepo();
-    mascotaRepo.findOne.mockResolvedValue(null);
+  it('create throws NotFoundException when the mascota does not exist in the clinic', async () => {
+    const mascotaRepo = { ...mockRepo(), createQueryBuilder: jest.fn() };
+    mascotaRepo.createQueryBuilder.mockReturnValue(mascotaQuery(null));
     const service = new RecordatoriosService(mockRepo() as any, mascotaRepo as any);
 
-    await expect(service.create({ id_mascota: 'missing' } as any)).rejects.toBeInstanceOf(
+    await expect(service.create({ id_mascota: 'missing' } as any, 'emp-1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });

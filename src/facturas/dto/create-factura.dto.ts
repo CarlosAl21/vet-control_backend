@@ -1,7 +1,8 @@
 import { Type } from 'class-transformer';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsIn, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsDateString, IsNotEmpty, IsString } from 'class-validator';
 
+/** total and estado are server-owned: never taken from the client. */
 export class CreateFacturaDto {
   @ApiProperty({
     example: '2025-05-14T10:30:00Z',
@@ -10,15 +11,6 @@ export class CreateFacturaDto {
   @IsDateString()
   @IsNotEmpty()
   fecha_emision: Date;
-
-  @ApiProperty({
-    example: 150.75,
-    description: 'Total de la factura',
-  })
-  @Type(() => Number)
-  @IsNumber()
-  @IsNotEmpty()
-  total: number;
 
   @ApiProperty({
     example: 'Tarjeta de crédito',
@@ -36,7 +28,8 @@ export class CreateFacturaDto {
   @IsNotEmpty()
   id_cliente: string;
 
-  @IsOptional()
-  @IsIn(['pagado', 'pendiente', 'anulado'])
-  estado?: 'pagado' | 'pendiente' | 'anulado';
+  /** Ignored by the server (it computes total from persisted detalles); kept only for numeric transform compatibility. */
+  @ApiPropertyOptional({ deprecated: true, description: 'Ignorado: el servidor calcula el total desde los detalles' })
+  @Type(() => Number)
+  total?: number;
 }

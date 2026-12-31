@@ -4,7 +4,6 @@ import {
   ArrayMinSize,
   IsArray,
   IsDateString,
-  IsIn,
   IsInt,
   IsNotEmpty,
   IsNumber,
@@ -69,11 +68,6 @@ export class CreateFacturaConDetallesDto {
   @IsString()
   @IsNotEmpty()
   id_cliente: string;
-
-  @ApiPropertyOptional({ enum: ['pagado', 'pendiente', 'anulado'], default: 'pendiente' })
-  @IsOptional()
-  @IsIn(['pagado', 'pendiente', 'anulado'])
-  estado?: 'pagado' | 'pendiente' | 'anulado';
 
   @ApiProperty({ type: () => [CreateFacturaDetalleItemDto], description: 'Al menos un detalle' })
   @IsArray()

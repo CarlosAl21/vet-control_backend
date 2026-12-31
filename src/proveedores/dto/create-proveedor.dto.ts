@@ -1,6 +1,5 @@
 import { IsNotEmpty, IsString } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { Empresa } from "src/empresas/entities/empresa.entity";
 
 export class CreateProveedoreDto {
     @ApiProperty({
@@ -34,11 +33,4 @@ export class CreateProveedoreDto {
     @IsString()
     @IsNotEmpty()
     email: string;
-
-    @ApiProperty({
-        example: '661faed5b2c7a3f8a41c9a1b',
-        description: 'ID de la empresa asociada al proveedor',
-    })
-    @IsNotEmpty()
-    id_empresa: Empresa;
 }

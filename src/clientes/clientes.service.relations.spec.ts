@@ -27,7 +27,7 @@ describe('ClientesService.obtenerMascotasPorCliente', () => {
   it('only loads relations defined on Cliente', async () => {
     const findOne = jest.fn().mockResolvedValue({ id_usuario: { mascotas: [] } });
 
-    await buildService(findOne).obtenerMascotasPorCliente('cliente-1');
+    await buildService(findOne).obtenerMascotasPorCliente('cliente-1', 'emp-1');
 
     const { relations } = findOne.mock.calls[0][0];
     const invalid = relations.filter((path: string) => !relationPathExists(Cliente, path));
@@ -38,12 +38,12 @@ describe('ClientesService.obtenerMascotasPorCliente', () => {
     const mascotas = [{ id_mascota: 'm-1' }];
     const findOne = jest.fn().mockResolvedValue({ id_usuario: { mascotas } });
 
-    await expect(buildService(findOne).obtenerMascotasPorCliente('cliente-1')).resolves.toBe(mascotas);
+    await expect(buildService(findOne).obtenerMascotasPorCliente('cliente-1', 'emp-1')).resolves.toBe(mascotas);
   });
 
   it('returns an empty list when the cliente has no usuario', async () => {
     const findOne = jest.fn().mockResolvedValue({ id_usuario: null });
 
-    await expect(buildService(findOne).obtenerMascotasPorCliente('cliente-1')).resolves.toEqual([]);
+    await expect(buildService(findOne).obtenerMascotasPorCliente('cliente-1', 'emp-1')).resolves.toEqual([]);
   });
 });

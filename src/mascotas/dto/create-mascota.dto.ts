@@ -1,8 +1,6 @@
 import { Type } from "class-transformer";
-import { DeepPartial } from 'typeorm';
 import { IsNotEmpty, IsString, IsNumber, IsBoolean, IsOptional } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
-import { Usuario } from 'src/usuarios/entities/usuario.entity';
 
 export class CreateMascotaDto {
     @ApiProperty({
@@ -89,9 +87,10 @@ export class CreateMascotaDto {
     esterilizado: boolean;
 
     @ApiProperty({
-        example: { id_usuaro: '62f4c7b3d48f7c1b9a9d1234' },
-        description: 'Usuario al que pertenece la mascota',
+        example: 'uuid-cliente-1234',
+        description: 'Usuario dueño de la mascota; debe ser cliente de la clínica del usuario autenticado',
     })
+    @IsString()
     @IsNotEmpty()
-    id_usuario: DeepPartial<Usuario>;
+    id_usuario: string;
 }

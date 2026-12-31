@@ -15,7 +15,7 @@ describe('ServiciosService relation ids', () => {
     empresaRepo.findOne.mockResolvedValue({ id_empresa: 'emp-1' });
     const service = new ServiciosService(servicioRepo as any, empresaRepo as any);
 
-    await service.create({ nombre: 'Baño', precio: 10, id_empresa: 'emp-1' } as any);
+    await service.create({ nombre: 'Baño', precio: 10 } as any, 'emp-1');
 
     expect(empresaRepo.findOne).toHaveBeenCalledWith({ where: { id_empresa: 'emp-1' } });
     expect(servicioRepo.create).toHaveBeenCalledWith(
@@ -29,7 +29,7 @@ describe('ServiciosService relation ids', () => {
     const service = new ServiciosService(mockRepo() as any, empresaRepo as any);
 
     await expect(
-      service.create({ nombre: 'Baño', precio: 10, id_empresa: 'missing' } as any),
+      service.create({ nombre: 'Baño', precio: 10 } as any, 'missing'),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

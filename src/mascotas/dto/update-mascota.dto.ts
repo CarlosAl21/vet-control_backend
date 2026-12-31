@@ -1,4 +1,6 @@
-import { PartialType } from '@nestjs/swagger';
+import { PartialType, OmitType } from '@nestjs/swagger';
 import { CreateMascotaDto } from './create-mascota.dto';
 
-export class UpdateMascotaDto extends PartialType(CreateMascotaDto) {}
+// The owner is set on create (validated as a cliente of the caller clinic) and
+// never reassigned afterwards.
+export class UpdateMascotaDto extends PartialType(OmitType(CreateMascotaDto, ['id_usuario'])) {}

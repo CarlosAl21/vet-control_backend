@@ -8,7 +8,7 @@ function buildService() {
     getMany: jest.fn().mockResolvedValue([]),
   };
   const mascotaRepository = { createQueryBuilder: jest.fn().mockReturnValue(queryBuilder) };
-  const service = new MascotasService(mascotaRepository as any, {} as any);
+  const service = new MascotasService(mascotaRepository as any, {} as any, {} as any);
   return { service, queryBuilder };
 }
 

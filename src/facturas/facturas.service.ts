@@ -41,18 +41,22 @@ export class FacturasService {
       throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
     }
 
-    // The tenant always comes from the JWT; any body id_empresa is discarded.
-    const { id_cliente, ...rest } = createFacturaDto as CreateFacturaDto & { id_empresa?: unknown };
+    // The tenant always comes from the JWT; any body id_empresa, total or estado is discarded.
+    const { id_cliente, ...rest } = createFacturaDto as CreateFacturaDto & {
+      id_empresa?: unknown;
+      total?: unknown;
+      estado?: unknown;
+    };
     delete (rest as { id_empresa?: unknown }).id_empresa;
+    delete (rest as { total?: unknown }).total;
+    delete (rest as { estado?: unknown }).estado;
     const cliente = await this.findCliente(id_cliente, empresaId);
-
-    // Usa el valor en minúsculas 'pendiente' para estado por defecto
-    const estado = createFacturaDto.estado || 'pendiente';
 
     const nuevaFactura = this.facturaRepository.create({
       ...rest,
+      total: 0,
       cliente, // Aquí va cliente, no id_cliente
-      estado,
+      estado: 'pendiente',
       id_empresa: { id_empresa: empresaId },
     });
 
@@ -69,8 +73,14 @@ export class FacturasService {
       throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
     }
 
-    const { id_cliente, detalles, ...rest } = dto as CreateFacturaConDetallesDto & { id_empresa?: unknown };
+    const { id_cliente, detalles, ...rest } = dto as CreateFacturaConDetallesDto & {
+      id_empresa?: unknown;
+      estado?: unknown;
+      total?: unknown;
+    };
     delete (rest as { id_empresa?: unknown }).id_empresa;
+    delete (rest as { estado?: unknown }).estado;
+    delete (rest as { total?: unknown }).total;
     const cliente = await this.findCliente(id_cliente, empresaId);
 
     const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -98,7 +108,7 @@ export class FacturasService {
           ...rest,
           total,
           cliente,
-          estado: dto.estado || 'pendiente',
+          estado: 'pendiente',
           id_empresa: { id_empresa: empresaId },
         }),
       );
@@ -247,7 +257,17 @@ export class FacturasService {
     // cliente.id_usuario is needed for the payment confirmation email.
     const factura = await this.findOne(id, empresaId, ['cliente', 'cliente.id_usuario', 'id_empresa']);
 
-    const { id_cliente, id_empresa: _ignoredEmpresa, ...rest } = updateFacturaDto as UpdateFacturaDto & { id_empresa?: unknown };
+    const {
+      id_cliente,
+      id_empresa: _ignoredEmpresa,
+      total: _ignoredTotal,
+      estado: _ignoredEstado,
+      ...rest
+    } = updateFacturaDto as UpdateFacturaDto & {
+      id_empresa?: unknown;
+      total?: unknown;
+      estado?: unknown;
+    };
     if (id_cliente) {
       factura.cliente = await this.findCliente(id_cliente, empresaId as string);
     }
@@ -296,6 +316,45 @@ export class FacturasService {
       await manager.remove(detalles);
       await manager.remove(factura);
     });
+  }
+
+  /**
+   * Payment lookup: the factura must belong to the caller (staff of its clinic or the owning
+   * cliente), be unpaid, and is loaded with the relations Stripe needs (owner email, clinic).
+   * Missing and foreign facturas answer the same 404.
+   */
+  async findForPayment(
+    id: string | number,
+    requester: Requester,
+  ): Promise<Factura> {
+    const idFactura = Number(id);
+    if (isNaN(idFactura)) {
+      throw new BadRequestException('El id_factura debe ser un número válido');
+    }
+    const factura = await this.facturaRepository.findOne({
+      where: { id_factura: idFactura },
+      relations: ['cliente', 'cliente.id_usuario', 'id_empresa'],
+    });
+    if (!factura || !this.canPayFactura(requester, factura)) {
+      throw new NotFoundException('Factura no encontrada');
+    }
+    if (factura.estado === 'pagado') {
+      throw new BadRequestException('La factura ya está pagada');
+    }
+    return factura;
+  }
+
+  private canPayFactura(requester: Requester, factura: Factura): boolean {
+    const ownerId = factura.cliente?.id_usuario?.id_usuario;
+    if (ownerId && ownerId === requester.userId) {
+      return true;
+    }
+    const access = userAccess(requester, ownerId ?? '__no_owner__');
+    return (
+      access === 'staff' &&
+      !!requester.empresaId &&
+      factura.id_empresa?.id_empresa === requester.empresaId
+    );
   }
 
   async findByEmpresa(id_empresa: string, empresaId: string | null): Promise<Factura[]> {

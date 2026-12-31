@@ -1,7 +1,11 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import Stripe from 'stripe';
 import { PaymentSheetParams } from './types/stripe.types';
 import { FacturasService } from 'src/facturas/facturas.service';
+import { Requester } from 'src/auth/user-access';
+import { CreatePaymentSheetDto } from './dto/create-payment-sheet.dto';
+import { CreatePaymentIntentDto } from './dto/create-payment-intent.dto';
+import { CreateCheckoutSessionDto } from './dto/create-checkout-session.dto';
 
 @Injectable()
 export class StripeService {
@@ -19,36 +23,31 @@ export class StripeService {
 
   // Método principal para Payment Sheet - Compatible con Web y Expo
   async createPaymentSheet(
-    amount: number,
-    currency: string,
-    customerEmail?: string,
-    customerId?: string,
-    invoiceId?: string,
+    dto: CreatePaymentSheetDto,
+    requester: Requester,
   ): Promise<PaymentSheetParams> {
+    const factura = await this.facturasService.findForPayment(dto.id_factura, requester);
+    const amount = this.toCents(factura.total);
+    const customerEmail = factura.cliente?.id_usuario?.email;
+    const invoiceId = String(factura.id_factura);
+
     try {
-      // 1. Crear o recuperar el Customer
+      // 1. Resolve the Stripe Customer server-side from the factura owner's email.
       let customer: Stripe.Customer;
-      
-      if (customerId) {
-        // Si se proporciona customerId, recuperarlo
-        customer = await this.stripe.customers.retrieve(customerId) as Stripe.Customer;
-      } else if (customerEmail) {
-        // Buscar customer existente por email
+      if (customerEmail) {
         const existingCustomers = await this.stripe.customers.list({
           email: customerEmail,
           limit: 1,
         });
-
         if (existingCustomers.data.length > 0) {
           customer = existingCustomers.data[0];
         } else {
-          // Crear nuevo customer
           customer = await this.stripe.customers.create({
             email: customerEmail,
           });
         }
       } else {
-        // Crear customer temporal para la sesión
+        // Create a temporary customer for the session when the factura has no owner email.
         customer = await this.stripe.customers.create();
       }
 
@@ -58,10 +57,10 @@ export class StripeService {
         { apiVersion: '2025-04-30.basil' }
       );
 
-      // 3. Crear PaymentIntent
+      // 3. Crear PaymentIntent with the stored factura total
       const paymentIntent = await this.stripe.paymentIntents.create({
         amount,
-        currency,
+        currency: dto.currency,
         customer: customer.id,
         automatic_payment_methods: {
           enabled: true,
@@ -70,7 +69,7 @@ export class StripeService {
           source: 'VetControl App',
           customerEmail: customerEmail || 'guest',
           timestamp: new Date().toISOString(),
-          ...(invoiceId && { invoiceId }),
+          invoiceId,
         },
       });
 
@@ -88,17 +87,20 @@ export class StripeService {
   }
 
   // Método legacy para compatibilidad - Solo PaymentIntent
-  async createPaymentIntent(amount: number, currency: string) {
+  async createPaymentIntent(dto: CreatePaymentIntentDto, requester: Requester) {
+    const factura = await this.facturasService.findForPayment(dto.id_factura, requester);
+    const amount = this.toCents(factura.total);
     try {
       return await this.stripe.paymentIntents.create({
         amount,
-        currency,
+        currency: dto.currency,
         automatic_payment_methods: {
           enabled: true,
         },
         metadata: {
           source: 'VetControl Web',
-          platform: 'web'
+          platform: 'web',
+          invoiceId: String(factura.id_factura),
         }
       });
     } catch (error) {
@@ -153,7 +155,9 @@ export class StripeService {
   }
 
   // Método específico para aplicaciones web - Checkout Session
-  async createCheckoutSession(body: { amount: number; currency: string; invoiceId?: string; successUrl?: string; cancelUrl?: string }) {
+  async createCheckoutSession(dto: CreateCheckoutSessionDto, requester: Requester) {
+    const factura = await this.facturasService.findForPayment(dto.id_factura, requester);
+    const amount = this.toCents(factura.total);
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:4200';
     try {
       const session = await this.stripe.checkout.sessions.create({
@@ -161,21 +165,21 @@ export class StripeService {
         line_items: [
           {
             price_data: {
-              currency: body.currency,
+              currency: dto.currency,
               product_data: { name: 'Pago VetControl' },
-              unit_amount: body.amount,
+              unit_amount: amount,
             },
             quantity: 1,
           },
         ],
         mode: 'payment',
-        success_url: body.successUrl || `${frontendUrl}/success`,
-        cancel_url: body.cancelUrl || `${frontendUrl}/cancel`,
+        success_url: dto.successUrl || `${frontendUrl}/success`,
+        cancel_url: dto.cancelUrl || `${frontendUrl}/cancel`,
         metadata: {
           source: 'VetControl Web',
           platform: 'web',
           timestamp: new Date().toISOString(),
-          ...(body.invoiceId && { invoiceId: body.invoiceId }),
+          invoiceId: String(factura.id_factura),
         },
       });
       return session;
@@ -238,6 +242,15 @@ export class StripeService {
     if (isNaN(id)) return;
 
     await this.facturasService.markPaid(id, 'Stripe');
+  }
+
+  /** Stripe amounts are in the smallest currency unit; the factura total is in currency units. */
+  private toCents(total: number): number {
+    const cents = Math.round(Number(total) * 100);
+    if (!Number.isFinite(cents) || cents <= 0) {
+      throw new BadRequestException('El total de la factura debe ser mayor a 0');
+    }
+    return cents;
   }
 
   // Método para crear un customer permanente

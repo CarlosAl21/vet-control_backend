@@ -1,5 +1,6 @@
 import { getErrorMessage } from 'src/common/error-message';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Requester, userAccess } from 'src/auth/user-access';
 import { CreateRecordatorioDto } from './dto/create-recordatorio.dto';
 import { UpdateRecordatorioDto } from './dto/update-recordatorio.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,10 +17,13 @@ export class RecordatoriosService {
     private readonly mascotaRepository: Repository<Mascota>,
   ) {}
 
-  async create(createRecordatorioDto: CreateRecordatorioDto) {
+  async create(createRecordatorioDto: CreateRecordatorioDto, empresaId: string | null) {
+    if (!empresaId) {
+      throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
+    }
     try {
       const { id_mascota, ...rest } = createRecordatorioDto;
-      const mascota = await this.findMascota(id_mascota);
+      const mascota = await this.findMascota(id_mascota, empresaId);
       const recordatorio = this.recordatorioRepository.create({
         ...rest,
         id_mascota: mascota,
@@ -31,39 +35,26 @@ export class RecordatoriosService {
     }
   }
 
-  findAll() {
-    return this.recordatorioRepository.find({
-      relations: ['id_mascota'],
-    });
+  findAll(empresaId: string | null) {
+    return this.scopedQuery(empresaId).getMany();
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, empresaId: string | null) {
     try {
-      const recordatorio = await this.recordatorioRepository.findOne({
-        where: { id_recordatorio: id },
-        relations: ['id_mascota'],
-      });
-      if (!recordatorio) {
-        throw new Error('Recordatorio no encontrado');
-      }
-      return recordatorio;
+      return await this.findScoped(id, empresaId);
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new Error(`Error al encontrar el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
-  async update(id: string, updateRecordatorioDto: UpdateRecordatorioDto) {
+  async update(id: string, updateRecordatorioDto: UpdateRecordatorioDto, empresaId: string | null) {
     try {
-      const recordatorio = await this.recordatorioRepository.findOne({
-        where: { id_recordatorio: id },
-      });
-      if (!recordatorio) {
-        throw new Error('Recordatorio no encontrado');
-      }
+      const recordatorio = await this.findScoped(id, empresaId);
       const { id_mascota, ...rest } = updateRecordatorioDto;
       const recordatorioUpdate = this.recordatorioRepository.merge(recordatorio, rest);
       if (id_mascota) {
-        recordatorioUpdate.id_mascota = await this.findMascota(id_mascota);
+        recordatorioUpdate.id_mascota = await this.findMascota(id_mascota, empresaId as string);
       }
       return await this.recordatorioRepository.save(recordatorioUpdate);
     } catch (error) {
@@ -72,40 +63,78 @@ export class RecordatoriosService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, empresaId: string | null) {
     try {
-      const recordatorio = await this.recordatorioRepository.findOne({
-        where: { id_recordatorio: id },
-      });
-      if (!recordatorio) {
-        throw new Error('Recordatorio no encontrado');
-      }
+      const recordatorio = await this.findScoped(id, empresaId);
       await this.recordatorioRepository.remove(recordatorio);
       return { message: 'Recordatorio eliminado correctamente' };
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new Error(`Error al eliminar el recordatorio: ${getErrorMessage(error)}`);
     }
   }
 
-  async findByMascotaId(id_mascota: string) {
+  async findByMascotaId(id_mascota: string, requester: Requester) {
     try {
-      const recordatorios = await this.recordatorioRepository.find({
-        where: { id_mascota: { id_mascota } },
-        relations: ['id_mascota'],
+      const mascota = await this.mascotaRepository.findOne({
+        where: { id_mascota },
+        relations: ['id_usuario'],
       });
+      if (!mascota) {
+        throw new NotFoundException('Mascota no encontrada');
+      }
+      const ownerId = mascota.id_usuario?.id_usuario;
+      const access = ownerId ? userAccess(requester, ownerId) : null;
+      if (!access) {
+        throw new NotFoundException('Mascota no encontrada');
+      }
+      const query = this.recordatorioRepository
+        .createQueryBuilder('recordatorio')
+        .leftJoinAndSelect('recordatorio.id_mascota', 'mascota')
+        .where('mascota.id_mascota = :id_mascota', { id_mascota });
+      if (access === 'staff') {
+        query
+          .innerJoin('mascota.id_usuario', 'usuario')
+          .innerJoin('usuario.clientes', 'cliente', 'cliente.id_empresa = :empresaId', {
+            empresaId: requester.empresaId,
+          });
+      }
+      const recordatorios = await query.getMany();
       if (!recordatorios || recordatorios.length === 0) {
-        throw new Error('No se encontraron recordatorios para esta mascota');
+        throw new NotFoundException('No se encontraron recordatorios para esta mascota');
       }
       return recordatorios;
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new Error(`Error al buscar recordatorios por mascota: ${getErrorMessage(error)}`);
     }
   }
 
-  private async findMascota(id_mascota: string): Promise<Mascota> {
-    const mascota = await this.mascotaRepository.findOne({
-      where: { id_mascota },
-    });
+  private scopedQuery(empresaId: string | null) {
+    return this.recordatorioRepository
+      .createQueryBuilder('recordatorio')
+      .leftJoinAndSelect('recordatorio.id_mascota', 'mascota')
+      .innerJoin('mascota.id_usuario', 'usuario')
+      .innerJoin('usuario.clientes', 'cliente', 'cliente.id_empresa = :empresaId', { empresaId });
+  }
+
+  private async findScoped(id: string, empresaId: string | null) {
+    const recordatorio = await this.scopedQuery(empresaId)
+      .where('recordatorio.id_recordatorio = :id', { id })
+      .getOne();
+    if (!recordatorio) {
+      throw new NotFoundException('Recordatorio no encontrado');
+    }
+    return recordatorio;
+  }
+
+  private async findMascota(id_mascota: string, empresaId: string): Promise<Mascota> {
+    const mascota = await this.mascotaRepository
+      .createQueryBuilder('mascota')
+      .innerJoin('mascota.id_usuario', 'usuario')
+      .innerJoin('usuario.clientes', 'cliente', 'cliente.id_empresa = :empresaId', { empresaId })
+      .where('mascota.id_mascota = :id', { id: id_mascota })
+      .getOne();
     if (!mascota) {
       throw new NotFoundException('Mascota no encontrada');
     }

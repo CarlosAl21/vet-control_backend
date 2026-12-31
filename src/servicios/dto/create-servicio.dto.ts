@@ -30,9 +30,4 @@ export class CreateServicioDto {
   @IsNumber()
   @IsOptional()
   duracion_min?: number;
-
-  @ApiProperty({ example: 'uuid-empresa-1234', description: 'ID de la empresa (clínica) a la que pertenece el servicio' })
-  @IsString()
-  @IsNotEmpty()
-  id_empresa: string;
 }

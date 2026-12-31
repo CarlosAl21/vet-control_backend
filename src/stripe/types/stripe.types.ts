@@ -7,33 +7,6 @@ export interface PaymentSheetParams {
   publishableKey: string;
 }
 
-export interface CreatePaymentSheetDto {
-  amount: number;
-  currency: string;
-  invoiceId?: string;
-  customerEmail?: string;
-  customerId?: string;
-}
-
-export interface CreatePaymentIntentDto {
-  amount: number;
-  currency: string;
-}
-
-export interface CreateCheckoutSessionDto {
-  amount: number;
-  currency: string;
-  invoiceId?: string;
-  successUrl?: string;
-  cancelUrl?: string;
-}
-
-export interface CreateCustomerDto {
-  email: string;
-  name?: string;
-  phone?: string;
-}
-
 export interface PaymentIntentResponse {
   clientSecret: string;
 }

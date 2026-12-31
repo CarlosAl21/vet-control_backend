@@ -176,18 +176,19 @@ describe('FacturasService.createWithDetalles', () => {
     expect(stock('lote-1')).toBe(10);
   });
 
-  it('ignores the client total and subtotals and the body id_empresa', async () => {
+  it('ignores the client total, estado and subtotals and the body id_empresa', async () => {
     const { service } = buildService();
 
     const factura = await service.createWithDetalles(
       dto(
         [{ descripcion: 'A', cantidad: 2, precio_unitario: 3, subtotal: 999 }],
-        { total: 12345, id_empresa: { id_empresa: 'emp-other' } },
+        { total: 12345, estado: 'pagado', id_empresa: { id_empresa: 'emp-other' } },
       ),
       'emp-1',
     );
 
     expect(factura.total).toBe(6);
+    expect(factura.estado).toBe('pendiente');
     expect(factura.detalles[0].subtotal).toBe(6);
     expect(factura.id_empresa).toEqual({ id_empresa: 'emp-1' });
   });
