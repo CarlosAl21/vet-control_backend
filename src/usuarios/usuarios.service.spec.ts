@@ -9,6 +9,16 @@ import { UsuariosService } from './usuarios.service';
 import { Usuario } from './entities/usuario.entity';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 
+function reachQuery(count: number) {
+  const qb: any = {
+    leftJoin: jest.fn().mockReturnThis(),
+    where: jest.fn().mockReturnThis(),
+    andWhere: jest.fn().mockReturnThis(),
+    getCount: jest.fn().mockResolvedValue(count),
+  };
+  return qb;
+}
+
 describe('UsuariosService token revocation', () => {
   let repository: {
     findOne: jest.Mock;
@@ -16,12 +26,14 @@ describe('UsuariosService token revocation', () => {
     save: jest.Mock;
     update: jest.Mock;
     increment: jest.Mock;
+    createQueryBuilder: jest.Mock;
   };
   let service: UsuariosService;
 
   beforeEach(() => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     repository = {
+      createQueryBuilder: jest.fn(() => reachQuery(1)),
       findOne: jest.fn(),
       findOneBy: jest.fn(),
       save: jest.fn().mockImplementation(async (u) => u),
@@ -268,8 +280,11 @@ describe('UsuariosService read and update access', () => {
     save: jest.Mock;
     update: jest.Mock;
     increment: jest.Mock;
+    delete: jest.Mock;
+    createQueryBuilder: jest.Mock;
   };
   let service: UsuariosService;
+  let reach: ReturnType<typeof reachQuery>;
 
   const self: Requester = { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' };
   const admin: Requester = { userId: 'admin-1', rol: Role.ADMIN, empresaId: 'emp-1' };
@@ -277,12 +292,15 @@ describe('UsuariosService read and update access', () => {
   beforeEach(() => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    reach = reachQuery(1);
     repository = {
       findOne: jest.fn(),
       findOneBy: jest.fn(),
       save: jest.fn().mockImplementation(async (u) => u),
       update: jest.fn().mockResolvedValue(undefined),
       increment: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn().mockResolvedValue(undefined),
+      createQueryBuilder: jest.fn(() => reach),
     };
     service = new UsuariosService(repository as unknown as Repository<Usuario>);
   });
@@ -343,5 +361,66 @@ describe('UsuariosService read and update access', () => {
       NotFoundException,
     );
     expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  describe('admin reach is limited to the admin clinic', () => {
+    it('answers 404 when an admin reads a user outside the clinic', async () => {
+      reach.getCount.mockResolvedValue(0);
+      repository.findOne.mockResolvedValue({ id_usuario: 'user-2' });
+
+      await expect(service.findOne('user-2', admin)).rejects.toBeInstanceOf(NotFoundException);
+      expect(reach.andWhere).toHaveBeenCalledWith(expect.stringContaining(':empresaId'), {
+        empresaId: 'emp-1',
+      });
+    });
+
+    it('answers 404 when an admin updates a user outside the clinic and does not write', async () => {
+      reach.getCount.mockResolvedValue(0);
+      repository.findOneBy.mockResolvedValue({ id_usuario: 'user-2' });
+
+      await expect(
+        service.update('user-2', { contraseña: 'NewPassword123' }, admin),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(repository.increment).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when an admin deletes a user outside the clinic and does not delete', async () => {
+      reach.getCount.mockResolvedValue(0);
+      repository.findOneBy.mockResolvedValue({ id_usuario: 'user-2' });
+
+      await expect(service.remove('user-2', admin)).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes a user inside the clinic', async () => {
+      repository.findOneBy.mockResolvedValue({ id_usuario: 'user-2' });
+
+      await service.remove('user-2', admin);
+
+      expect(repository.delete).toHaveBeenCalledWith('user-2');
+    });
+
+    it('answers 404 for an admin with no clinic on any other user', async () => {
+      const noClinic: Requester = { userId: 'admin-2', rol: Role.ADMIN, empresaId: null };
+      repository.findOne.mockResolvedValue({ id_usuario: 'user-2' });
+      repository.findOneBy.mockResolvedValue({ id_usuario: 'user-2' });
+
+      await expect(service.findOne('user-2', noClinic)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.update('user-2', { nombre: 'X' }, noClinic)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      await expect(service.remove('user-2', noClinic)).rejects.toBeInstanceOf(NotFoundException);
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(repository.delete).not.toHaveBeenCalled();
+    });
+
+    it('does not check clinic reach for the own record', async () => {
+      repository.findOne.mockResolvedValue({ id_usuario: 'user-1', nombre: 'Ana' });
+
+      await service.findOne('user-1', self);
+
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled();
+    });
   });
 });

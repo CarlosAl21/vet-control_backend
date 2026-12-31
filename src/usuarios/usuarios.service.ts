@@ -149,6 +149,9 @@ async resetPasswordWithToken(token: string, newPassword: string) {
       if (!isSelf && requester.rol !== Role.ADMIN) {
         throw new NotFoundException('Usuario no encontrado');
       }
+      if (!isSelf) {
+        await this.assertWithinClinic(id, requester);
+      }
       const usuario = await this.usuarioRepository.findOne({ where: { id_usuario: id }, relations: ['id_empresa'] });
       if (!usuario) {
         throw new NotFoundException('Usuario no encontrado');
@@ -176,6 +179,9 @@ async resetPasswordWithToken(token: string, newPassword: string) {
       const isAdmin = requester.rol === Role.ADMIN;
       if (!isSelf && !isAdmin) {
         throw new NotFoundException('Usuario no encontrado');
+      }
+      if (!isSelf) {
+        await this.assertWithinClinic(id, requester);
       }
       if (isSelf && !isAdmin && (updateUsuarioDto.rol !== undefined || updateUsuarioDto.id_empresa !== undefined)) {
         throw new ForbiddenException('No puedes cambiar tu rol ni tu empresa');
@@ -261,8 +267,11 @@ async resetPasswordWithToken(token: string, newPassword: string) {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, requester: Requester) {
     try {
+      if (requester.userId !== id) {
+        await this.assertWithinClinic(id, requester);
+      }
       const usuario = await this.usuarioRepository.findOneBy({ id_usuario: id });
       if (!usuario) {
         throw new NotFoundException('Usuario no encontrado');
@@ -274,6 +283,28 @@ async resetPasswordWithToken(token: string, newPassword: string) {
         throw error;
       }
       throw new InternalServerErrorException('Error al eliminar el usuario');
+    }
+  }
+
+  /**
+   * An admin reaches the staff of their own clinic and the owners that are a
+   * cliente of it; any other user answers 404 like a missing one. Owners carry
+   * no empresa of their own, so their clinic is the one of their cliente rows.
+   */
+  private async assertWithinClinic(id: string, requester: Requester): Promise<void> {
+    if (!requester.empresaId) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    const reachable = await this.usuarioRepository
+      .createQueryBuilder('usuario')
+      .leftJoin('usuario.clientes', 'cliente')
+      .where('usuario.id_usuario = :id', { id })
+      .andWhere('(usuario.id_empresa = :empresaId OR cliente.id_empresa = :empresaId)', {
+        empresaId: requester.empresaId,
+      })
+      .getCount();
+    if (!reachable) {
+      throw new NotFoundException('Usuario no encontrado');
     }
   }
 }

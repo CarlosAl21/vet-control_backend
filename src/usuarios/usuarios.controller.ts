@@ -82,7 +82,7 @@ export class UsuariosController {
   @ApiParam({ name: 'id', description: 'ID del usuario a eliminar' })
   @ApiResponse({ status: 200, description: 'Usuario eliminado correctamente' })
   @ApiResponse({ status: 404, description: 'Usuario no encontrado' })
-  remove(@Param('id') id: string) {
-    return this.usuariosService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: Requester) {
+    return this.usuariosService.remove(id, user);
   }
 }
