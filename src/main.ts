@@ -28,16 +28,16 @@ async function bootstrap() {
   });
 
   const config = new DocumentBuilder()
-    .setTitle('VetControl API')
+    .setTitle('UywaCare API')
     .setDescription(
-      `API del Sistema VetControl para la gestión integral de clínicas veterinarias.
+      `API del Sistema UywaCare para la gestión integral de clínicas veterinarias.
 
       Desarrollado por Carlos Alvarado y Jade Ramirez.
 
       **Nota importante:** Algunos endpoints requieren autenticación previa para poder ser accedidos. 
       Por favor, asegúrate de autenticarte correctamente antes de realizar peticiones a dichos módulos.
 
-      Esta documentación facilita la exploración y prueba de los servicios RESTful ofrecidos por VetControl.`
+      Esta documentación facilita la exploración y prueba de los servicios RESTful ofrecidos por UywaCare.`
     )
     .setVersion('1.0')
     .build();
