@@ -1,4 +1,5 @@
-import { Injectable, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, ForbiddenException, NotFoundException, InternalServerErrorException } from '@nestjs/common';
+import { Requester, userAccess } from 'src/auth/user-access';
 import { CreateHistorialesMedicoDto } from './dto/create-historiales_medico.dto';
 import { UpdateHistorialesMedicoDto } from './dto/update-historiales_medico.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,21 +20,27 @@ export class HistorialesMedicosService {
     private readonly cloudinaryService: CloudinaryService,
     @InjectRepository(Mascota)
     private readonly mascotaRepository: Repository<Mascota>,
-    @InjectRepository(Empresa)
-    private readonly empresaRepository: Repository<Empresa>,
   ) {
     console.log('Servicios de historiales medicos inicializados');
   }
-  async create(createHistorialesMedicoDto: CreateHistorialesMedicoDto, files?: Array<Express.Multer.File>) {
+  async create(
+    createHistorialesMedicoDto: CreateHistorialesMedicoDto,
+    empresaId: string | null,
+    files?: Array<Express.Multer.File>,
+  ) {
+    if (!empresaId) {
+      throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
+    }
     try {
-      const { id_mascota, id_empresa, ...rest } = createHistorialesMedicoDto;
-      const mascota = await this.findMascota(id_mascota);
-      const empresa = await this.findEmpresa(id_empresa);
+      const { id_mascota, id_empresa: _ignored, ...rest } = createHistorialesMedicoDto as CreateHistorialesMedicoDto & {
+        id_empresa?: unknown;
+      };
+      const mascota = await this.findMascota(id_mascota, empresaId);
 
       const nuevoHistorial = this.historialesMedicoRepository.create({
         ...rest,
         id_mascota: mascota,
-        id_empresa: empresa,
+        id_empresa: { id_empresa: empresaId } as Empresa,
       });
       const historialGuardado = await this.historialesMedicoRepository.save(nuevoHistorial);
 
@@ -69,9 +76,12 @@ export class HistorialesMedicosService {
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, empresaId: string | null) {
     try {
-      const historialMedico = await this.historialesMedicoRepository.findOne({ where: { id_historial: id }, relations: ['id_mascota'] });
+      const historialMedico = await this.historialesMedicoRepository.findOne({
+        where: { id_historial: id, id_empresa: Equal(empresaId) },
+        relations: ['id_mascota'],
+      });
       if (!historialMedico) {
         throw new NotFoundException('Historial medico no encontrado');
       }
@@ -85,19 +95,20 @@ export class HistorialesMedicosService {
     }
   }
 
-  async update(id: string, updateHistorialesMedicoDto: UpdateHistorialesMedicoDto) {
+  async update(id: string, updateHistorialesMedicoDto: UpdateHistorialesMedicoDto, empresaId: string | null) {
     try {
-      const historialMedico = await this.historialesMedicoRepository.findOne({ where: { id_historial: id } });
+      const historialMedico = await this.historialesMedicoRepository.findOne({
+        where: { id_historial: id, id_empresa: Equal(empresaId) },
+      });
       if (!historialMedico) {
         throw new NotFoundException('Historial medico no encontrado');
       }
-      const { id_mascota, id_empresa, ...rest } = updateHistorialesMedicoDto;
+      const { id_mascota, id_empresa: _ignored, ...rest } = updateHistorialesMedicoDto as UpdateHistorialesMedicoDto & {
+        id_empresa?: unknown;
+      };
       this.historialesMedicoRepository.merge(historialMedico, rest);
       if (id_mascota) {
-        historialMedico.id_mascota = await this.findMascota(id_mascota);
-      }
-      if (id_empresa) {
-        historialMedico.id_empresa = await this.findEmpresa(id_empresa);
+        historialMedico.id_mascota = await this.findMascota(id_mascota, empresaId as string);
       }
       return await this.historialesMedicoRepository.save(historialMedico);
     } catch (error) {
@@ -109,9 +120,11 @@ export class HistorialesMedicosService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, empresaId: string | null) {
     try {
-      const historialMedico = await this.historialesMedicoRepository.findOne({ where: { id_historial: id } });
+      const historialMedico = await this.historialesMedicoRepository.findOne({
+        where: { id_historial: id, id_empresa: Equal(empresaId) },
+      });
       if (!historialMedico) {
         throw new NotFoundException('Historial medico no encontrado');
       }
@@ -125,14 +138,26 @@ export class HistorialesMedicosService {
     }
   }
 
-  async FindByMascotaId(mascotaId: string) {
+  async FindByMascotaId(mascotaId: string, requester: Requester) {
     try {
-      const mascota = await this.mascotaRepository.findOne({ where: { id_mascota: mascotaId } });
+      const mascota = await this.mascotaRepository.findOne({
+        where: { id_mascota: mascotaId },
+        relations: ['id_usuario'],
+      });
       if (!mascota) {
         throw new NotFoundException('Mascota no encontrada');
       }
+      const ownerId = mascota.id_usuario?.id_usuario;
+      const access = ownerId ? userAccess(requester, ownerId) : null;
+      if (!access) {
+        throw new NotFoundException('Mascota no encontrada');
+      }
       const historiales = await this.historialesMedicoRepository.find({
-        where: { id_mascota: mascota }, relations: ['fotos_historial', 'detalle_historial'],
+        where: {
+          id_mascota: Equal(mascotaId),
+          ...(access === 'staff' ? { id_empresa: Equal(requester.empresaId) } : {}),
+        },
+        relations: ['fotos_historial', 'detalle_historial'],
       });
       if (historiales.length === 0) {
         throw new NotFoundException('No se encontraron historiales para esta mascota');
@@ -147,19 +172,16 @@ export class HistorialesMedicosService {
     }
   }
 
-  private async findMascota(id_mascota: string): Promise<Mascota> {
-    const mascota = await this.mascotaRepository.findOne({ where: { id_mascota } });
+  private async findMascota(id_mascota: string, empresaId: string): Promise<Mascota> {
+    const mascota = await this.mascotaRepository
+      .createQueryBuilder('mascota')
+      .innerJoin('mascota.id_usuario', 'usuario')
+      .innerJoin('usuario.clientes', 'cliente', 'cliente.id_empresa = :empresaId', { empresaId })
+      .where('mascota.id_mascota = :id', { id: id_mascota })
+      .getOne();
     if (!mascota) {
       throw new NotFoundException('Mascota no encontrada');
     }
     return mascota;
-  }
-
-  private async findEmpresa(id_empresa: string): Promise<Empresa> {
-    const empresa = await this.empresaRepository.findOne({ where: { id_empresa } });
-    if (!empresa) {
-      throw new NotFoundException('Empresa no encontrada');
-    }
-    return empresa;
   }
 }

@@ -25,13 +25,4 @@ export class CreateHistorialesMedicoDto {
     @IsString()
     @IsNotEmpty()
     id_mascota: string;
-
-    @ApiProperty({
-      description: 'ID de la empresa asociada al historial médico',
-      example: 'uuid-empresa-5678',
-    })
-    @IsString()
-    @IsNotEmpty()
-    id_empresa: string;
-    
 }

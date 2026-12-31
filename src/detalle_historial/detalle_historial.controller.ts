@@ -5,6 +5,9 @@ import { UpdateDetalleHistorialDto } from './dto/update-detalle_historial.dto';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { RolesGuard } from 'src/auth/roles.guard';
+import { Roles } from 'src/auth/decorators/roles.decorator';
+import { Role } from 'src/auth/enums/role.enum';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 
 @ApiTags('detalle-historial')
 @Controller('detalle-historial')
@@ -13,6 +16,7 @@ export class DetalleHistorialController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO)
   @ApiOperation({ summary: 'Crear un nuevo detalle de historial' })
   @ApiResponse({ status: 201, description: 'Detalle de historial creado exitosamente.' })
   @ApiBody({
@@ -34,29 +38,32 @@ export class DetalleHistorialController {
       }
     }
   })
-  create(@Body() createDetalleHistorialDto: CreateDetalleHistorialDto) {
-    return this.detalleHistorialService.create(createDetalleHistorialDto);
+  create(@Body() createDetalleHistorialDto: CreateDetalleHistorialDto, @CurrentUser() user: any) {
+    return this.detalleHistorialService.create(createDetalleHistorialDto, user.empresaId);
   }
 
   @Get()
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA)
   @ApiOperation({ summary: 'Obtener todos los detalles de historial' })
   @ApiResponse({ status: 200, description: 'Lista de detalles de historial.' })
-  findAll() {
-    return this.detalleHistorialService.findAll();
+  findAll(@CurrentUser() user: any) {
+    return this.detalleHistorialService.findAll(user.empresaId);
   }
 
   @Get(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA)
   @ApiOperation({ summary: 'Obtener un detalle de historial por ID' })
   @ApiResponse({ status: 200, description: 'Detalle de historial encontrado.' })
   @ApiResponse({ status: 404, description: 'Detalle de historial no encontrado.' })
-  findOne(@Param('id') id: string) {
-    return this.detalleHistorialService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.detalleHistorialService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO)
   @ApiOperation({ summary: 'Actualizar un detalle de historial por ID' })
   @ApiResponse({ status: 200, description: 'Detalle de historial actualizado.' })
   @ApiResponse({ status: 404, description: 'Detalle de historial no encontrado.' })
@@ -79,25 +86,27 @@ export class DetalleHistorialController {
       }
     }
   })
-  update(@Param('id') id: string, @Body() updateDetalleHistorialDto: UpdateDetalleHistorialDto) {
-    return this.detalleHistorialService.update(id, updateDetalleHistorialDto);
+  update(@Param('id') id: string, @Body() updateDetalleHistorialDto: UpdateDetalleHistorialDto, @CurrentUser() user: any) {
+    return this.detalleHistorialService.update(id, updateDetalleHistorialDto, user.empresaId);
   }
 
   @Delete(':id')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO)
   @ApiOperation({ summary: 'Eliminar un detalle de historial por ID' })
   @ApiResponse({ status: 200, description: 'Detalle de historial eliminado.' })
   @ApiResponse({ status: 404, description: 'Detalle de historial no encontrado.' })
-  remove(@Param('id') id: string) {
-    return this.detalleHistorialService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.detalleHistorialService.remove(id, user.empresaId);
   }
 
   @Get('historial/:id_historial')
   @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.VETERINARIO, Role.RECEPCIONISTA)
   @ApiOperation({ summary: 'Obtener detalles de historial por ID de historial' })
   @ApiResponse({ status: 200, description: 'Detalles de historial encontrados.' })
   @ApiResponse({ status: 404, description: 'Historial no encontrado o sin detalles.' })
-  findByHistorialId(@Param('id_historial') id_historial: string) {
-    return this.detalleHistorialService.findByHistorialId(id_historial);
+  findByHistorialId(@Param('id_historial') id_historial: string, @CurrentUser() user: any) {
+    return this.detalleHistorialService.findByHistorialId(id_historial, user.empresaId);
   }
 }
