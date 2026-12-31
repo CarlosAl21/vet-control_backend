@@ -26,14 +26,14 @@ del medio concentra lo que más se usa y es el que se vende; el gratis es el hoo
 |---|---|---|---|
 | **Para quién es** | Para una veterinaria que atiende sola | Para equipos de hasta 3 personas | Para clínicas de 4+ personas o con varias sucursales |
 | Precio mensual | USD 0 | **USD 25/mes** *(hipótesis: rango USD 20–30)* | **USD 199/mes** |
-| Precio anual | — | **USD 250/año** → **ahorrás USD 50** (equivale a USD 20,83/mes) | **USD 1.990/año** → **ahorrás USD 398** (equivale a USD 165,83/mes) |
+| Precio anual | — | **USD 250/año** → **ahorra USD 50** (equivale a USD 20,83/mes) | **USD 1.990/año** → **ahorra USD 398** (equivale a USD 165,83/mes) |
 | Botón | *Empezar gratis* | *Elegir Pro* | *Hablar con ventas* |
-| Debajo del botón | Sin permanencia. Cancelás en un clic. | Sin permanencia. Cancelás en un clic. | Sin permanencia. Cancelás en un clic. |
+| Debajo del botón | Sin permanencia. Cancela en un clic. | Sin permanencia. Cancela en un clic. | Sin permanencia. Cancela en un clic. |
 
 Notas de la página:
 
 - **Toggle Mensual / Anual** arriba de las tarjetas; el anual muestra el ahorro **en números**
-  ("ahorrás USD 50") y el equivalente mensual, no un porcentaje.
+  ("ahorra USD 50") y el equivalente mensual, no un porcentaje.
 - El badge ⭐ **"El más elegido"** va sólo en Pro. Un solo destacado: si se destacan dos, no
   se destaca ninguno.
 - El plan **Clínica+ tiene que ser real y vendible**, no un precio de vidriera: se sostiene
@@ -69,7 +69,7 @@ Lo que más se usa va en el **medio (Pro)**; el alto agrega escala, marca y serv
    mascotas/clientes. Gratis para siempre, sin tarjeta.
 2. **El techo es de capacidad, no de módulos a medias**: mascotas, usuarios, fotos y
    firmantes se limitan por número; eso convierte cuando la clínica crece.
-3. **Lo que ahorra plata o tiempo es pago** — y va en el plan del medio, que es el que se
+3. **Lo que ahorra dinero o tiempo es pago** — y va en el plan del medio, que es el que se
    vende: facturación, inventario, recordatorios automáticos, 3 usuarios.
 4. **Lo que da confianza, marca o escala es del plan alto**: multi-sucursal, logo,
    firmantes ilimitados, migración, soporte.
@@ -78,7 +78,7 @@ Lo que más se usa va en el **medio (Pro)**; el alto agrega escala, marca y serv
 
 ## 3. Prueba y conversión
 
-- Al crear la clínica: **14 días de Pro sin tarjeta**. Al vencer cae a Gratis; no se borra
+- Al crear la clínica: **30 días de Pro sin tarjeta**. Al vencer cae a Gratis; no se borra
   nada, sólo se aplican los límites.
 - El límite se muestra en el momento en que se toca (crear mascota, invitar usuario,
   activar recordatorio automático), con el botón de upgrade.
@@ -122,7 +122,7 @@ Cómo conseguir las primeras clínicas sin red propia:
 - Estructura de **ancla**: el plan alto caro (USD 199) hace razonable al medio (USD 25);
   el medio lleva el badge "El más elegido" y concentra las features más usadas.
 - Cada tarjeta dice **para quién es** (sola / equipos de hasta 3 / 4+ personas o varias
-  sucursales) y debajo del botón: **"Sin permanencia. Cancelás en un clic."**
+  sucursales) y debajo del botón: **"Sin permanencia. Cancela en un clic."**
 - Pago mensual o anual; el anual muestra el **ahorro en números** y el equivalente mensual.
 - Segmento inicial: **a definir**; hay pocos veterinarios para probar todavía.
 
