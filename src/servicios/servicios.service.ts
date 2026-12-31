@@ -1,5 +1,5 @@
 import { getErrorMessage } from 'src/common/error-message';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateServicioDto } from './dto/create-servicio.dto';
 import { UpdateServicioDto } from './dto/update-servicio.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -16,57 +16,61 @@ export class ServiciosService {
     private readonly empresaRepository: Repository<Empresa>,
   ){}
 
-  async create(createServicioDto: CreateServicioDto) {
+  async create(createServicioDto: CreateServicioDto, empresaId: string | null) {
     try {
-      const { id_empresa, ...rest } = createServicioDto;
-      const empresa = await this.findEmpresa(id_empresa);
+      if (!empresaId) {
+        throw new ForbiddenException('El usuario no pertenece a ninguna empresa');
+      }
+      // The tenant always comes from the JWT; any body id_empresa is discarded.
+      const { id_empresa, ...rest } = createServicioDto as CreateServicioDto & { id_empresa?: unknown };
+      const empresa = await this.findEmpresa(empresaId);
       const servicio = this.servicioRepository.create({
         ...rest,
         id_empresa: empresa,
       });
       return this.servicioRepository.save(servicio);
     } catch (error) {
-      if (error instanceof NotFoundException) throw error;
+      if (error instanceof NotFoundException || error instanceof ForbiddenException) throw error;
       throw new Error(`Error creando el servicio: ${getErrorMessage(error)}`);
     }
   }
 
-  findAll(empresaId: string) {
+  findAll(empresaId: string | null) {
     return this.servicioRepository.find({
       where: { id_empresa: Equal(empresaId) },
       relations: ['id_empresa'],
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, empresaId: string | null) {
     try {
+      // Equal() keeps the tenant filter even when empresaId is null (no rows -> 404).
       const servicio = await this.servicioRepository.findOne({
-        where: { id_servicio: id },
+        where: { id_servicio: id, id_empresa: Equal(empresaId) },
         relations: ['id_empresa'],
       });
       if (!servicio) {
-        throw new Error(`Servicio con id ${id} no encontrado`);
+        throw new NotFoundException('Servicio no encontrado');
       }
       return servicio;
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new Error(`Error al encontrar un servicio con el id ${id}: ${getErrorMessage(error)}`);
     }
   }
 
-  async update(id: string, updateServicioDto: UpdateServicioDto) {
+  async update(id: string, updateServicioDto: UpdateServicioDto, empresaId: string | null) {
     try {
       const servicio = await this.servicioRepository.findOne({
-        where: { id_servicio: id },
+        where: { id_servicio: id, id_empresa: Equal(empresaId) },
         relations: ['id_empresa'],
       });
       if (!servicio) {
-        throw new Error(`Servicio con id ${id} no encontrado`);
+        throw new NotFoundException('Servicio no encontrado');
       }
-      const { id_empresa, ...rest } = updateServicioDto;
+      // The tenant always comes from the JWT; any body id_empresa is discarded.
+      const { id_empresa, ...rest } = updateServicioDto as UpdateServicioDto & { id_empresa?: unknown };
       const servicioUpdated = this.servicioRepository.merge(servicio, rest);
-      if (id_empresa) {
-        servicioUpdated.id_empresa = await this.findEmpresa(id_empresa);
-      }
       return this.servicioRepository.save(servicioUpdated);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
@@ -74,21 +78,26 @@ export class ServiciosService {
     }
   }
 
-  async remove(id: string) {
+  async remove(id: string, empresaId: string | null) {
     try {
       const servicio = await this.servicioRepository.findOne({
-        where: { id_servicio: id },
+        where: { id_servicio: id, id_empresa: Equal(empresaId) },
       });
       if (!servicio) {
-        throw new Error(`Servicio con id ${id} no encontrado`);
+        throw new NotFoundException('Servicio no encontrado');
       }
       return this.servicioRepository.remove(servicio);
     } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new Error(`Error eliminando el servicio con id ${id}: ${getErrorMessage(error)}`);
     }
   }
 
-  async findByEmpresa(empresaId: string) {
+  async findByEmpresa(id_empresa: string, empresaId: string | null) {
+    // The route keeps its URL param for the web front, but only the caller's clinic is served.
+    if (!empresaId || id_empresa !== empresaId) {
+      throw new NotFoundException('Empresa no encontrada');
+    }
     try {
       return this.servicioRepository
         .createQueryBuilder('servicio')

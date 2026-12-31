@@ -27,15 +27,15 @@ export class ServiciosController {
           tipo: 'consulta',
           precio: 25.0,
           duracion_min: 15,
-          id_empresa: { id_empresa: 'empresa123' },
         },
       },
     },
   })
   @ApiResponse({ status: 201, description: 'Servicio creado correctamente.' })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
-  create(@Body() createServicioDto: CreateServicioDto) {
-    return this.serviciosService.create(createServicioDto);
+  @ApiResponse({ status: 403, description: 'Usuario sin empresa.' })
+  create(@Body() createServicioDto: CreateServicioDto, @CurrentUser() user: any) {
+    return this.serviciosService.create(createServicioDto, user.empresaId);
   }
 
   @Get()
@@ -54,8 +54,8 @@ export class ServiciosController {
   @ApiParam({ name: 'id', description: 'ID del servicio', example: 'servicio123' })
   @ApiResponse({ status: 200, description: 'Servicio encontrado.' })
   @ApiResponse({ status: 404, description: 'Servicio no encontrado.' })
-  findOne(@Param('id') id: string) {
-    return this.serviciosService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.serviciosService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -73,15 +73,14 @@ export class ServiciosController {
           tipo: 'consulta',
           precio: 35.0,
           duracion_min: 30,
-          id_empresa: { id_empresa: 'empresa123' },
         },
       },
     },
   })
   @ApiResponse({ status: 200, description: 'Servicio actualizado correctamente.' })
   @ApiResponse({ status: 404, description: 'Servicio no encontrado.' })
-  update(@Param('id') id: string, @Body() updateServicioDto: UpdateServicioDto) {
-    return this.serviciosService.update(id, updateServicioDto);
+  update(@Param('id') id: string, @Body() updateServicioDto: UpdateServicioDto, @CurrentUser() user: any) {
+    return this.serviciosService.update(id, updateServicioDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -91,8 +90,8 @@ export class ServiciosController {
   @ApiParam({ name: 'id', description: 'ID del servicio a eliminar', example: 'servicio123' })
   @ApiResponse({ status: 200, description: 'Servicio eliminado correctamente.' })
   @ApiResponse({ status: 404, description: 'Servicio no encontrado.' })
-  remove(@Param('id') id: string) {
-    return this.serviciosService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.serviciosService.remove(id, user.empresaId);
   }
 
   @Get('empresa/:id_empresa')
@@ -102,7 +101,7 @@ export class ServiciosController {
   @ApiParam({ name: 'id_empresa', description: 'ID de la empresa', example: 'empresa123' })
   @ApiResponse({ status: 200, description: 'Listado de servicios de la empresa.' })
   @ApiResponse({ status: 404, description: 'Empresa no encontrada.' })
-  findByEmpresa(@Param('id_empresa') id_empresa: string) {
-    return this.serviciosService.findByEmpresa(id_empresa);
+  findByEmpresa(@Param('id_empresa') id_empresa: string, @CurrentUser() user: any) {
+    return this.serviciosService.findByEmpresa(id_empresa, user.empresaId);
   }
 }
