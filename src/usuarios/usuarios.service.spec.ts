@@ -1,4 +1,6 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { Role } from 'src/auth/enums/role.enum';
+import { Requester } from 'src/auth/user-access';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { Equal, getMetadataArgsStorage, Repository } from 'typeorm';
@@ -76,10 +78,14 @@ describe('UsuariosService token revocation', () => {
       .mockResolvedValueOnce({ id_usuario: 'user-1', contraseña: currentHash })
       .mockResolvedValueOnce({ id_usuario: 'user-1' });
 
-    await service.update('user-1', {
-      contraseña: 'NewPassword123',
-      currentPassword: 'OldPassword123',
-    });
+    await service.update(
+      'user-1',
+      {
+        contraseña: 'NewPassword123',
+        currentPassword: 'OldPassword123',
+      },
+      { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' },
+    );
 
     expect(repository.increment).toHaveBeenCalledWith(
       { id_usuario: 'user-1' },
@@ -92,7 +98,7 @@ describe('UsuariosService token revocation', () => {
     repository.findOneBy.mockResolvedValue({ id_usuario: 'user-1' });
     repository.findOne.mockResolvedValue({ id_usuario: 'user-1' });
 
-    await service.update('user-1', { nombre: 'Ana' });
+    await service.update('user-1', { nombre: 'Ana' }, { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' });
 
     expect(repository.increment).not.toHaveBeenCalled();
   });
@@ -104,7 +110,7 @@ describe('UsuariosService token revocation', () => {
     });
     repository.findOne.mockResolvedValue({ id_usuario: 'user-1' });
 
-    await service.update('user-1', { contraseña: 'NewPassword123' }, 'admin-1');
+    await service.update('user-1', { contraseña: 'NewPassword123' }, { userId: 'admin-1', rol: Role.ADMIN, empresaId: 'emp-1' });
 
     const [, updateData] = repository.update.mock.calls[0];
     expect(await bcrypt.compare('NewPassword123', updateData.contraseña)).toBe(true);
@@ -118,7 +124,7 @@ describe('UsuariosService token revocation', () => {
     });
 
     await expect(
-      service.update('user-1', { contraseña: 'NewPassword123' }, 'user-1'),
+      service.update('user-1', { contraseña: 'NewPassword123' }, { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(repository.update).not.toHaveBeenCalled();
   });
@@ -222,5 +228,90 @@ describe('UsuariosService token revocation', () => {
 
       expect(await service.validateUser('nobody@mail.com', 'Secret123')).toBeNull();
     });
+  });
+});
+
+describe('UsuariosService read and update access', () => {
+  let repository: {
+    findOne: jest.Mock;
+    findOneBy: jest.Mock;
+    save: jest.Mock;
+    update: jest.Mock;
+    increment: jest.Mock;
+  };
+  let service: UsuariosService;
+
+  const self: Requester = { userId: 'user-1', rol: Role.USUARIO, empresaId: 'emp-1' };
+  const admin: Requester = { userId: 'admin-1', rol: Role.ADMIN, empresaId: 'emp-1' };
+
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    repository = {
+      findOne: jest.fn(),
+      findOneBy: jest.fn(),
+      save: jest.fn().mockImplementation(async (u) => u),
+      update: jest.fn().mockResolvedValue(undefined),
+      increment: jest.fn().mockResolvedValue(undefined),
+    };
+    service = new UsuariosService(repository as unknown as Repository<Usuario>);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('lets a usuario read their own record without the password', async () => {
+    repository.findOne.mockResolvedValue({
+      id_usuario: 'user-1',
+      nombre: 'Ana',
+      contraseña: 'hash',
+    });
+
+    const result = await service.findOne('user-1', self);
+
+    expect(result).toEqual({ id_usuario: 'user-1', nombre: 'Ana' });
+  });
+
+  it('hides another user from a plain usuario', async () => {
+    repository.findOne.mockResolvedValue({ id_usuario: 'user-2', nombre: 'Luis' });
+
+    await expect(service.findOne('user-2', self)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lets an admin read another user', async () => {
+    repository.findOne.mockResolvedValue({ id_usuario: 'user-2', nombre: 'Luis' });
+
+    const result = await service.findOne('user-2', admin);
+
+    expect(result).toEqual({ id_usuario: 'user-2', nombre: 'Luis' });
+  });
+
+  it('lets a usuario update their own profile fields', async () => {
+    repository.findOneBy.mockResolvedValue({ id_usuario: 'user-1' });
+    repository.findOne.mockResolvedValue({ id_usuario: 'user-1' });
+
+    await service.update('user-1', { nombre: 'Ana María' }, self);
+
+    expect(repository.update).toHaveBeenCalledWith('user-1', { nombre: 'Ana María' });
+  });
+
+  it('refuses a rol or empresa change from a non-admin, even on the own record', async () => {
+    repository.findOneBy.mockResolvedValue({ id_usuario: 'user-1' });
+
+    await expect(service.update('user-1', { rol: Role.ADMIN }, self)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      service.update('user-1', { id_empresa: 'emp-2' }, self),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('hides another user from a non-admin update', async () => {
+    repository.findOneBy.mockResolvedValue({ id_usuario: 'user-2' });
+
+    await expect(service.update('user-2', { nombre: 'X' }, self)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(repository.update).not.toHaveBeenCalled();
   });
 });
