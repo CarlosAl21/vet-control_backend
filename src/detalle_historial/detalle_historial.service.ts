@@ -34,7 +34,7 @@ export class DetalleHistorialService {
       const servicio = await this.findServicio(servicioId, empresaId);
 
       const veterinarioId = this.relationId(createDetalleHistorialDto.id_veterinario, 'id_usuario');
-      const veterinario = await this.findVeterinario(veterinarioId);
+      const veterinario = await this.findVeterinario(veterinarioId, empresaId);
 
       const detalleData = {
         ...createDetalleHistorialDto,
@@ -91,6 +91,7 @@ export class DetalleHistorialService {
       if (id_veterinario) {
         detalleUpdated.id_veterinario = await this.findVeterinario(
           this.relationId(id_veterinario, 'id_usuario'),
+          empresaId as string,
         );
       }
       return await this.detalleHistorialRepository.save(detalleUpdated);
@@ -176,9 +177,9 @@ export class DetalleHistorialService {
     return servicio;
   }
 
-  private async findVeterinario(id_usuario: string): Promise<Usuario> {
+  private async findVeterinario(id_usuario: string, empresaId: string | null): Promise<Usuario> {
     const veterinario = await this.usuarioRepository.findOne({
-      where: { id_usuario },
+      where: { id_usuario: Equal(id_usuario), id_empresa: Equal(empresaId) },
     });
     if (!veterinario) {
       throw new NotFoundException('Veterinario no encontrado');

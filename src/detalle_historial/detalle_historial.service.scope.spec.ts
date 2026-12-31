@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { Equal } from 'typeorm';
 import { DetalleHistorialService } from './detalle_historial.service';
 import { DetalleHistorialController } from './detalle_historial.controller';
 import { ROLES_KEY } from 'src/auth/decorators/roles.decorator';
@@ -45,7 +46,9 @@ function buildService(options: {
   const historialRepository = { findOne: jest.fn().mockResolvedValue(options.historialFind ?? null) };
   const servicioRepository = { findOne: jest.fn().mockResolvedValue(options.servicioFind ?? null) };
   const usuarioRepository = {
-    findOne: jest.fn().mockResolvedValue(options.veterinarioFind ?? { id_usuario: 'vet-1' }),
+    findOne: jest
+      .fn()
+      .mockResolvedValue('veterinarioFind' in options ? options.veterinarioFind : { id_usuario: 'vet-1' }),
   };
   const service = new DetalleHistorialService(
     detalleHistorialRepository as any,
@@ -53,7 +56,14 @@ function buildService(options: {
     servicioRepository as any,
     usuarioRepository as any,
   );
-  return { service, detalleHistorialRepository, historialRepository, servicioRepository, detailQbs };
+  return {
+    service,
+    detalleHistorialRepository,
+    historialRepository,
+    servicioRepository,
+    usuarioRepository,
+    detailQbs,
+  };
 }
 
 describe('DetalleHistorialService clinic scope', () => {
@@ -81,6 +91,30 @@ describe('DetalleHistorialService clinic scope', () => {
       const { service, detalleHistorialRepository } = buildService({ historialFind: null });
 
       await expect(service.create(dto, 'emp-1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(detalleHistorialRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the servicio belongs to another clinic', async () => {
+      const { service, detalleHistorialRepository } = buildService({
+        historialFind: { id_historial: 'h-1' },
+        servicioFind: null,
+      });
+
+      await expect(service.create(dto, 'emp-1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(detalleHistorialRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the veterinario belongs to another clinic', async () => {
+      const { service, detalleHistorialRepository, usuarioRepository } = buildService({
+        historialFind: { id_historial: 'h-1' },
+        servicioFind: { id_servicio: 's-1' },
+        veterinarioFind: null,
+      });
+
+      await expect(service.create(dto, 'emp-1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(usuarioRepository.findOne).toHaveBeenCalledWith({
+        where: { id_usuario: Equal('vet-1'), id_empresa: Equal('emp-1') },
+      });
       expect(detalleHistorialRepository.save).not.toHaveBeenCalled();
     });
 
@@ -135,6 +169,21 @@ describe('DetalleHistorialService clinic scope', () => {
       await expect(service.update('d-1', { diagnostico: 'X' }, 'emp-2')).rejects.toBeInstanceOf(
         NotFoundException,
       );
+      expect(detalleHistorialRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects assigning a veterinario of another clinic and does not save', async () => {
+      const { service, detalleHistorialRepository, usuarioRepository } = buildService({
+        detailOne: { id_detalle_historial: 'd-1', id_historial: { id_historial: 'h-1' } },
+        veterinarioFind: null,
+      });
+
+      await expect(
+        service.update('d-1', { id_veterinario: 'vet-foreign' } as any, 'emp-1'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(usuarioRepository.findOne).toHaveBeenCalledWith({
+        where: { id_usuario: Equal('vet-foreign'), id_empresa: Equal('emp-1') },
+      });
       expect(detalleHistorialRepository.save).not.toHaveBeenCalled();
     });
 
