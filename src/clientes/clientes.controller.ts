@@ -27,7 +27,6 @@ export class ClientesController {
         value: {
           nombre: 'Juan',
           apellido: 'Pérez',
-          id_empresa: { id_empresa: 'abc123xyz' },
           email: 'juan.perez@email.com'
         }
       }
@@ -36,10 +35,11 @@ export class ClientesController {
   @ApiResponse({ status: 201, description: 'Cliente creado correctamente.' })
   @ApiResponse({ status: 400, description: 'Datos inválidos.' })
   create(
-    @Body() body: CreateClienteRequestDto
+    @Body() body: CreateClienteRequestDto,
+    @CurrentUser() user: any,
   ) {
     const { email, ...createClienteDto } = body;
-    return this.clientesService.create(createClienteDto, email);
+    return this.clientesService.create(createClienteDto, email, user.empresaId);
   }
 
   @Get()
@@ -57,8 +57,8 @@ export class ClientesController {
   @ApiOperation({ summary: 'Obtener un cliente por ID' })
   @ApiResponse({ status: 200, description: 'Cliente encontrado.' })
   @ApiResponse({ status: 404, description: 'Cliente no encontrado.' })
-  findOne(@Param('id') id: string) {
-    return this.clientesService.findOne(id);
+  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.clientesService.findOne(id, user.empresaId);
   }
 
   @Patch(':id')
@@ -71,7 +71,6 @@ export class ClientesController {
       ejemplo: {
         summary: 'Ejemplo de actualización de cliente',
         value: {
-          id_empresa: { id_empresa: 'abc123xyz' },
           id_usuario: { id_usuario: 'user123xyz' }
         }
       }
@@ -79,8 +78,8 @@ export class ClientesController {
   })
   @ApiResponse({ status: 200, description: 'Cliente actualizado correctamente.' })
   @ApiResponse({ status: 404, description: 'Cliente no encontrado.' })
-  update(@Param('id') id: string, @Body() updateClienteDto: UpdateClienteDto) {
-    return this.clientesService.update(id, updateClienteDto);
+  update(@Param('id') id: string, @Body() updateClienteDto: UpdateClienteDto, @CurrentUser() user: any) {
+    return this.clientesService.update(id, updateClienteDto, user.empresaId);
   }
 
   @Delete(':id')
@@ -89,8 +88,8 @@ export class ClientesController {
   @ApiOperation({ summary: 'Eliminar un cliente por ID' })
   @ApiResponse({ status: 200, description: 'Cliente eliminado correctamente.' })
   @ApiResponse({ status: 404, description: 'Cliente no encontrado.' })
-  remove(@Param('id') id: string) {
-    return this.clientesService.remove(id);
+  remove(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.clientesService.remove(id, user.empresaId);
   }
 
   @Get('search/:email')
@@ -109,8 +108,8 @@ export class ClientesController {
   @ApiOperation({ summary: 'Obtener mascotas de un cliente por ID' })
   @ApiResponse({ status: 200, description: 'Mascotas encontradas.' })
   @ApiResponse({ status: 404, description: 'Cliente no encontrado.' })
-  findMascotasByClienteId(@Param('id') id: string) {
-    return this.clientesService.obtenerMascotasPorCliente(id);
+  findMascotasByClienteId(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.clientesService.obtenerMascotasPorCliente(id, user.empresaId);
   }
 
   @Get('usuario/:id_usuario')
@@ -128,7 +127,7 @@ export class ClientesController {
   @ApiOperation({ summary: 'Obtener cliente por email de usuario y empresa' })
   @ApiResponse({ status: 200, description: 'Cliente encontrado.' })
   @ApiResponse({ status: 404, description: 'Cliente no encontrado.' })
-  findByUserEmail(@Param('email') email: string, @Param('empresaId') empresaId: string) {
-    return this.clientesService.FindByEmail(email, empresaId);
+  findByUserEmail(@Param('email') email: string, @Param('empresaId') empresaId: string, @CurrentUser() user: any) {
+    return this.clientesService.FindByEmail(email, user.empresaId, empresaId);
   }
 }
