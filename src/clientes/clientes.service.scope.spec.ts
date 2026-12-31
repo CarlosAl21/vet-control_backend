@@ -149,6 +149,25 @@ describe('ClientesService clinic scope', () => {
       expect(saved.id_empresa).toEqual({ id_empresa: 'emp-1' });
       expect(clienteRepo.save).toHaveBeenCalled();
     });
+
+    it('keeps the linked usuario when the body tries to re-point it', async () => {
+      const cliente = {
+        id_cliente: 'c-1',
+        nombre: 'Old',
+        id_usuario: { id_usuario: 'u-owner' },
+        id_empresa: { id_empresa: 'emp-1' },
+      };
+      clienteRepo.findOne.mockResolvedValue(cliente);
+
+      const saved = await service.update(
+        'c-1',
+        { nombre: 'New', id_usuario: { id_usuario: 'u-other' } } as any,
+        'emp-1',
+      );
+
+      expect(saved.nombre).toBe('New');
+      expect(saved.id_usuario).toEqual({ id_usuario: 'u-owner' });
+    });
   });
 
   describe('remove', () => {

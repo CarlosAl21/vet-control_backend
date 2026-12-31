@@ -165,7 +165,8 @@ export class ClientesService {
       if (!cliente) {
         throw new NotFoundException('Cliente no encontrado');
       }
-      const { id_empresa: _ignored, ...rest } = updateClienteDto as UpdateClienteDto & {
+      // The usuario link is fixed at creation; staff cannot re-point it to another account.
+      const { id_empresa: _ignored, id_usuario: _usuario, ...rest } = updateClienteDto as UpdateClienteDto & {
         id_empresa?: unknown;
       };
       this.clienteRepository.merge(cliente, rest);
