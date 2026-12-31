@@ -97,7 +97,6 @@ async resetPasswordWithToken(token: string, newPassword: string) {
 }
 
   async create(createUsuarioDto: CreateUsuarioDto) {
-    console.log('Creando usuario:', createUsuarioDto);
     try {
       if (!this.validarEmail(createUsuarioDto.email)) {
         throw new BadRequestException('El email no es válido');

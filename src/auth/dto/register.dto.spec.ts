@@ -24,6 +24,17 @@ describe('RegisterDto', () => {
     expect(result).not.toHaveProperty('rol');
     expect(result.email).toBe('juan@mail.com');
   });
+
+  it('strips id_empresa so self-registration cannot choose a clinic', async () => {
+    const result = await pipe.transform(body, {
+      type: 'body',
+      metatype: RegisterDto,
+    });
+
+    expect(result).toBeInstanceOf(RegisterDto);
+    expect(result).not.toHaveProperty('id_empresa');
+    expect(result.email).toBe('juan@mail.com');
+  });
 });
 
 describe('CreateUsuarioDto (admin staff creation)', () => {

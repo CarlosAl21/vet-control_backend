@@ -200,6 +200,14 @@ describe('UsuariosService token revocation', () => {
       expect(result).toMatchObject({ email: 'ana@mail.com' });
     });
 
+    it('does not log the creation DTO (plaintext password and PII)', async () => {
+      (console.log as jest.Mock).mockClear();
+
+      await service.create(dto);
+
+      expect(console.log).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException when the empresa does not exist', async () => {
       manager.findOne.mockResolvedValue(null);
 
