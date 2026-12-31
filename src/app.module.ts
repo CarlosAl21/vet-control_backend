@@ -30,7 +30,6 @@ import { Categoria } from './categorias/entities/categoria.entity';
 import { Producto } from './productos/entities/producto.entity';
 import { Proveedor } from './proveedores/entities/proveedor.entity';
 import { Subcategoria } from './subcategorias/entities/subcategoria.entity';
-import { StripeModule } from './stripe/stripe.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
 import { MailModule } from './mail/mail.module';
 import { FotosHistorialModule } from './fotos_historial/fotos_historial.module';
@@ -92,7 +91,6 @@ import { Firmante } from './firmantes/entities/firmante.entity';
     LotesModule,
     ProveedoresModule,
     EmpresasModule,
-    StripeModule,
     CloudinaryModule,
     MailModule,
     FotosHistorialModule,

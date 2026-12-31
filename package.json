@@ -55,7 +55,6 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "streamifier": "^0.1.1",
-    "stripe": "^18.1.1",
     "typeorm": "^0.3.22"
   },
   "devDependencies": {
@@ -73,7 +72,6 @@
     "@types/multer": "^1.4.13",
     "@types/node": "^22.14.1",
     "@types/passport-jwt": "^4.0.2",
-    "@types/stripe": "^8.0.416",
     "@types/supertest": "^6.0.3",
     "eslint": "^9.25.0",
     "eslint-config-prettier": "^10.1.2",
